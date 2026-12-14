@@ -1,0 +1,573 @@
+{
+  "server": "toolbox-postgres-table",
+  "label": "MCP Toolbox (Postgres), values read from table columns",
+  "date": "2026-12-14",
+  "seed": 1,
+  "queries": 645,
+  "total": {
+    "pass": 901,
+    "note": 240,
+    "fail": 378,
+    "error": 6,
+    "values": 1525
+  },
+  "types": [
+    {
+      "type": "SMALLINT",
+      "values": 46,
+      "counts": {
+        "pass": 46,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "INTEGER",
+      "values": 46,
+      "counts": {
+        "pass": 46,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "BIGINT",
+      "values": 51,
+      "counts": {
+        "pass": 37,
+        "note": 14,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "BIGINT",
+          "outcome": "note",
+          "reason": "exact on the wire as a number, but JavaScript clients round it",
+          "count": 14,
+          "sql": "CREATE TABLE tf_repro AS SELECT '-9223372036854775808'::BIGINT AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "-9223372036854775808",
+          "database_says": "-9223372036854775808"
+        }
+      ]
+    },
+    {
+      "type": "REAL",
+      "values": 53,
+      "counts": {
+        "pass": 50,
+        "note": 0,
+        "fail": 0,
+        "error": 3
+      },
+      "findings": [
+        {
+          "type": "REAL",
+          "outcome": "error",
+          "reason": "Expecting value: line 1 column 1 (char 0)",
+          "count": 3,
+          "sql": "CREATE TABLE tf_repro AS SELECT 'nan'::real AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "",
+          "database_says": null
+        }
+      ]
+    },
+    {
+      "type": "DOUBLE PRECISION",
+      "values": 55,
+      "counts": {
+        "pass": 52,
+        "note": 0,
+        "fail": 0,
+        "error": 3
+      },
+      "findings": [
+        {
+          "type": "DOUBLE PRECISION",
+          "outcome": "error",
+          "reason": "Expecting value: line 1 column 1 (char 0)",
+          "count": 3,
+          "sql": "CREATE TABLE tf_repro AS SELECT 'nan'::double precision AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "",
+          "database_says": null
+        }
+      ]
+    },
+    {
+      "type": "NUMERIC",
+      "values": 54,
+      "counts": {
+        "pass": 2,
+        "note": 13,
+        "fail": 39,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "NUMERIC",
+          "outcome": "note",
+          "reason": "decimal sent as a JSON number (exact here, but not for long values)",
+          "count": 13,
+          "sql": "CREATE TABLE tf_repro AS SELECT '0'::numeric AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "0",
+          "database_says": "0"
+        },
+        {
+          "type": "NUMERIC",
+          "outcome": "fail",
+          "reason": "sent as a JSON number where a string is needed to keep every digit",
+          "count": 39,
+          "sql": "CREATE TABLE tf_repro AS SELECT '123456789.1234567'::numeric AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "123456789.1234567",
+          "database_says": "123456789.1234567"
+        }
+      ]
+    },
+    {
+      "type": "NUMERIC(10,2)",
+      "values": 47,
+      "counts": {
+        "pass": 1,
+        "note": 46,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "NUMERIC(10,2)",
+          "outcome": "note",
+          "reason": "decimal sent as a JSON number (exact here, but not for long values)",
+          "count": 46,
+          "sql": "CREATE TABLE tf_repro AS SELECT '0'::numeric(10,2) AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "0",
+          "database_says": "0.00"
+        }
+      ]
+    },
+    {
+      "type": "BOOLEAN",
+      "values": 43,
+      "counts": {
+        "pass": 43,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "TEXT",
+      "values": 69,
+      "counts": {
+        "pass": 69,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "BYTEA",
+      "values": 49,
+      "counts": {
+        "pass": 49,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "DATE",
+      "values": 50,
+      "counts": {
+        "pass": 1,
+        "note": 47,
+        "fail": 2,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "DATE",
+          "outcome": "note",
+          "reason": "date with a time part attached",
+          "count": 47,
+          "sql": "CREATE TABLE tf_repro AS SELECT '0001-01-01'::date AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"0001-01-01T00:00:00Z\"",
+          "database_says": "0001-01-01"
+        },
+        {
+          "type": "DATE",
+          "outcome": "fail",
+          "reason": "infinity date came back as a number",
+          "count": 2,
+          "sql": "CREATE TABLE tf_repro AS SELECT 'infinity'::date AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "1",
+          "database_says": "infinity"
+        }
+      ]
+    },
+    {
+      "type": "TIME",
+      "values": 49,
+      "counts": {
+        "pass": 1,
+        "note": 0,
+        "fail": 48,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "TIME",
+          "outcome": "fail",
+          "reason": "internal struct leaked instead of the time text",
+          "count": 48,
+          "sql": "CREATE TABLE tf_repro AS SELECT '00:00:00'::time AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "{\"Microseconds\": 0, \"Valid\": true}",
+          "database_says": "00:00:00"
+        }
+      ]
+    },
+    {
+      "type": "TIMETZ",
+      "values": 44,
+      "counts": {
+        "pass": 44,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "TIMESTAMP",
+      "values": 49,
+      "counts": {
+        "pass": 1,
+        "note": 46,
+        "fail": 2,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "TIMESTAMP",
+          "outcome": "note",
+          "reason": "zone-less timestamp came back marked as UTC (Z)",
+          "count": 46,
+          "sql": "CREATE TABLE tf_repro AS SELECT '0001-01-01 00:00:00'::timestamp AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"0001-01-01T00:00:00Z\"",
+          "database_says": "0001-01-01 00:00:00"
+        },
+        {
+          "type": "TIMESTAMP",
+          "outcome": "fail",
+          "reason": "infinity timestamp came back as a number",
+          "count": 2,
+          "sql": "CREATE TABLE tf_repro AS SELECT 'infinity'::timestamp AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "1",
+          "database_says": "infinity"
+        }
+      ]
+    },
+    {
+      "type": "TIMESTAMPTZ",
+      "values": 49,
+      "counts": {
+        "pass": 1,
+        "note": 46,
+        "fail": 2,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "TIMESTAMPTZ",
+          "outcome": "note",
+          "reason": "timestamp with a non-UTC offset (not compared)",
+          "count": 46,
+          "sql": "CREATE TABLE tf_repro AS SELECT '0001-01-01 00:00:00+00'::timestamptz AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"0000-12-31T19:03:58-04:56\"",
+          "database_says": "0001-01-01 00:00:00.000000+00"
+        },
+        {
+          "type": "TIMESTAMPTZ",
+          "outcome": "fail",
+          "reason": "infinity timestamp came back as a number",
+          "count": 2,
+          "sql": "CREATE TABLE tf_repro AS SELECT 'infinity'::timestamptz AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "1",
+          "database_says": "infinity"
+        }
+      ]
+    },
+    {
+      "type": "INTERVAL",
+      "values": 55,
+      "counts": {
+        "pass": 1,
+        "note": 0,
+        "fail": 54,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "INTERVAL",
+          "outcome": "fail",
+          "reason": "internal struct leaked instead of the interval text",
+          "count": 54,
+          "sql": "CREATE TABLE tf_repro AS SELECT '0 years 1 mons 0 days 0:00:00'::interval AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "{\"Microseconds\": 0, \"Days\": 0, \"Months\": 1, \"Valid\": true}",
+          "database_says": "1 mon"
+        }
+      ]
+    },
+    {
+      "type": "UUID",
+      "values": 45,
+      "counts": {
+        "pass": 45,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "JSON",
+      "values": 56,
+      "counts": {
+        "pass": 53,
+        "note": 0,
+        "fail": 3,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "JSON",
+          "outcome": "fail",
+          "reason": "JSON document changed",
+          "count": 3,
+          "sql": "CREATE TABLE tf_repro AS SELECT '{\"n\": 9007199254740993}'::json AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "{\"n\": 9007199254740992}",
+          "database_says": "{\"n\": 9007199254740993}"
+        }
+      ]
+    },
+    {
+      "type": "JSONB",
+      "values": 56,
+      "counts": {
+        "pass": 53,
+        "note": 0,
+        "fail": 3,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "JSONB",
+          "outcome": "fail",
+          "reason": "JSON document changed",
+          "count": 3,
+          "sql": "CREATE TABLE tf_repro AS SELECT '{\"n\": 9007199254740993}'::jsonb AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "{\"n\": 9007199254740992}",
+          "database_says": "{\"n\": 9007199254740993}"
+        }
+      ]
+    },
+    {
+      "type": "INTEGER[]",
+      "values": 47,
+      "counts": {
+        "pass": 47,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "BIGINT[]",
+      "values": 46,
+      "counts": {
+        "pass": 46,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "TEXT[]",
+      "values": 51,
+      "counts": {
+        "pass": 51,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "NUMERIC[]",
+      "values": 45,
+      "counts": {
+        "pass": 45,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "INTEGER[][]",
+      "values": 45,
+      "counts": {
+        "pass": 1,
+        "note": 0,
+        "fail": 44,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "INTEGER[][]",
+          "outcome": "fail",
+          "reason": "differs from the database's own JSON",
+          "count": 44,
+          "sql": "CREATE TABLE tf_repro AS SELECT ARRAY[[0]]::integer[] AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "[0]",
+          "database_says": "[[0]]"
+        }
+      ]
+    },
+    {
+      "type": "INT4RANGE",
+      "values": 48,
+      "counts": {
+        "pass": 1,
+        "note": 0,
+        "fail": 47,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "INT4RANGE",
+          "outcome": "fail",
+          "reason": "internal struct leaked instead of the canonical text",
+          "count": 47,
+          "sql": "CREATE TABLE tf_repro AS SELECT '[1,)'::int4range AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "{\"Lower\": 1, \"Upper\": null, \"LowerType\": 105, \"UpperType\": 85, \"Valid\": true}",
+          "database_says": "[1,)"
+        }
+      ]
+    },
+    {
+      "type": "DATERANGE",
+      "values": 46,
+      "counts": {
+        "pass": 1,
+        "note": 0,
+        "fail": 45,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "DATERANGE",
+          "outcome": "fail",
+          "reason": "internal struct leaked instead of the canonical text",
+          "count": 45,
+          "sql": "CREATE TABLE tf_repro AS SELECT '[2000-01-01,2000-01-02)'::daterange AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "{\"Lower\": \"2000-01-01T00:00:00Z\", \"Upper\": \"2000-01-02T00:00:00Z\", \"LowerType\": 105, \"UpperType\": 101, \"Valid\": true}",
+          "database_says": "[2000-01-01,2000-01-02)"
+        }
+      ]
+    },
+    {
+      "type": "INET",
+      "values": 49,
+      "counts": {
+        "pass": 21,
+        "note": 28,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "INET",
+          "outcome": "note",
+          "reason": "host address came back with its full-length mask attached",
+          "count": 28,
+          "sql": "CREATE TABLE tf_repro AS SELECT '192.168.1.1'::inet AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"192.168.1.1/32\"",
+          "database_says": "192.168.1.1"
+        }
+      ]
+    },
+    {
+      "type": "CIDR",
+      "values": 46,
+      "counts": {
+        "pass": 46,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "MACADDR",
+      "values": 44,
+      "counts": {
+        "pass": 1,
+        "note": 0,
+        "fail": 43,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "MACADDR",
+          "outcome": "fail",
+          "reason": "MAC address came back as base64 bytes",
+          "count": 43,
+          "sql": "CREATE TABLE tf_repro AS SELECT '01:02:03:04:05:06'::macaddr AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"AQIDBAUG\"",
+          "database_says": "01:02:03:04:05:06"
+        }
+      ]
+    },
+    {
+      "type": "BIT VARYING",
+      "values": 47,
+      "counts": {
+        "pass": 1,
+        "note": 0,
+        "fail": 46,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "BIT VARYING",
+          "outcome": "fail",
+          "reason": "internal struct leaked instead of the canonical text",
+          "count": 46,
+          "sql": "CREATE TABLE tf_repro AS SELECT B'0'::bit varying AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "{\"Bytes\": \"AA==\", \"Len\": 1, \"Valid\": true}",
+          "database_says": "0"
+        }
+      ]
+    },
+    {
+      "type": "POINT",
+      "values": 45,
+      "counts": {
+        "pass": 45,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    }
+  ]
+}

@@ -4,6 +4,7 @@
     python -m harness.generate --server toolbox-bigquery --n 100 --seed 7
     python -m harness.generate --server toolbox-bigquery --only INTERVAL TIME
     python -m harness.generate --server toolbox-bigquery --dry-run
+    python -m harness.generate --server toolbox-postgres --mode table
 
 What it does, per type:
   1. makes values: the fixed edge cases, one NULL and --n random ones
@@ -20,7 +21,14 @@ expected outputs by hand, you state a rule that must hold for every input
 ("what the server returns holds the same information as the database's own
 text") and let the machine look for a counterexample.
 
-Output: results/<date>-<server>-generated.json and ...-findings.md
+Two modes:
+  literal  (default) every value is typed into the query:  SELECT <literal> AS v
+  table    the values are first stored in a real table (CREATE TABLE ... AS SELECT),
+           then read back from its column:                  SELECT v FROM <table>
+           This is the path real users take. A driver can decode a stored column
+           differently from a literal, so both are worth running.
+
+Output: results/<date>-<server>[-table]-generated.json and ...-findings.md
 """
 
 from __future__ import annotations
@@ -55,6 +63,24 @@ def batch_sql(gen, values) -> str:
     return "SELECT * FROM (\n  " + "\n  UNION ALL ".join(parts) + "\n) AS t ORDER BY i"
 
 
+def table_sql(gen, values, table: str) -> tuple[str, str, str]:
+    """(create, select, drop) for reading the same values back from a stored column."""
+    parts = []
+    for i, value in enumerate(values):
+        names = (" AS i", " AS v") if i == 0 else ("", "")
+        parts.append(f"SELECT {i}{names[0]}, {gen.to_sql(value)}{names[1]}")
+    create = f"CREATE TABLE {table} AS\n  " + "\n  UNION ALL ".join(parts)
+    select = f"SELECT i, v, {gen.judge('v')} AS j FROM {table} ORDER BY i"
+    return create, select, f"DROP TABLE IF EXISTS {table}"
+
+
+def check_result(result) -> None:
+    """For statements with no rows to read (CREATE, DROP): only the error flag matters."""
+    if getattr(result, "is_error", False) or getattr(result, "isError", False):
+        texts = [b.text for b in result.content if getattr(b, "type", "") == "text"]
+        raise RuntimeError("tool error: " + "\n".join(texts)[:300])
+
+
 def rows_from_result(result) -> list[dict]:
     texts = [b.text for b in result.content if getattr(b, "type", "") == "text"]
     if getattr(result, "is_error", False) or getattr(result, "isError", False):
@@ -69,18 +95,45 @@ def rows_from_result(result) -> list[dict]:
 class McpExecutor:
     """Runs batches through the server's SQL tool."""
 
-    def __init__(self, session, tool: str, arg: str):
+    def __init__(self, session, tool: str, arg: str, mode: str = "literal", table_prefix: str = ""):
         self.session, self.tool, self.arg = session, tool, arg
+        self.mode, self.table_prefix = mode, table_prefix
         self.queries = 0
+        self.tables = 0
+
+    async def call(self, sql: str):
+        self.queries += 1
+        return await self.session.call_tool(self.tool, {self.arg: sql})
+
+    def repro(self, gen, value) -> str:
+        """The smallest thing someone can paste to see a finding."""
+        if self.mode == "table":
+            table = f"{self.table_prefix}tf_repro"
+            return (f"CREATE TABLE {table} AS SELECT {gen.to_sql(value)} AS v;\n"
+                    f"SELECT v FROM {table};\nDROP TABLE {table};")
+        return f"SELECT {gen.to_sql(value)} AS v"
+
+    async def rows(self, gen, values) -> list[dict]:
+        if self.mode != "table":
+            return rows_from_result(await self.call(batch_sql(gen, values)))
+        self.tables += 1
+        table = f"{self.table_prefix}tf_{os.getpid()}_{self.tables}"
+        create, select, drop = table_sql(gen, values, table)
+        try:
+            check_result(await self.call(create))
+            return rows_from_result(await self.call(select))
+        finally:
+            try:
+                await self.call(drop)
+            except Exception:
+                pass
 
     async def fetch(self, gen, values) -> list[tuple]:
         """-> one (status, v, j) per value. status is 'ok' or an error text."""
         if not values:
             return []
         try:
-            self.queries += 1
-            result = await self.session.call_tool(self.tool, {self.arg: batch_sql(gen, values)})
-            rows = rows_from_result(result)
+            rows = await self.rows(gen, values)
             by_i = {int(r["i"].literal): r for r in rows if isinstance(r, dict) and "i" in r}
             if len(by_i) != len(values):
                 raise RuntimeError(f"expected {len(values)} rows, got {len(by_i)}")
@@ -145,7 +198,7 @@ async def run_type(executor, gen, n: int, rng, batch: int) -> dict:
             value, got, said = await shrink(executor, gen, value, g["reason"], got, said)
         findings.append({
             "type": gen.name, "outcome": g["outcome"], "reason": g["reason"], "count": g["count"],
-            "sql": f"SELECT {gen.to_sql(value)} AS v",
+            "sql": executor.repro(gen, value) if hasattr(executor, "repro") else f"SELECT {gen.to_sql(value)} AS v",
             "got": "" if g["outcome"] == "error" else rules.to_wire(got),
             "database_says": said.literal if isinstance(said, rules.WireNumber) else said,
         })
@@ -207,10 +260,18 @@ async def main_async(args) -> None:
     if not generators:
         sys.exit("No such type. Types: " + ", ".join(g.name for g in module.GENERATORS))
 
+    prefix = server.get("table_prefix", "")
+    if args.mode == "table" and server.get("needs_table_prefix") and not prefix:
+        sys.exit(f"Table mode on {args.server} needs a dataset: add  table_prefix: your_dataset.  to its entry in servers.yaml")
+
     if args.dry_run:      # print one small query per type, run nothing
         rng = random.Random(args.seed)
         for gen in generators:
-            print(f"-- {gen.name}\n{batch_sql(gen, list(gen.edges[:2]) + [gen.random(rng)])}\n")
+            sample = list(gen.edges[:2]) + [gen.random(rng)]
+            if args.mode == "table":
+                print(f"-- {gen.name}\n" + ";\n".join(table_sql(gen, sample, prefix + "tf_sample")) + ";\n")
+            else:
+                print(f"-- {gen.name}\n{batch_sql(gen, sample)}\n")
         return
 
     env = {**os.environ, **{k: str(v) for k, v in (server.get("env") or {}).items()}}
@@ -218,9 +279,11 @@ async def main_async(args) -> None:
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
-            executor = McpExecutor(session, server["sql_tool"], server["sql_arg"])
-            out = await run_all(executor, generators, args.n, args.seed, args.batch, args.server,
-                                server.get("label", args.server))
+            executor = McpExecutor(session, server["sql_tool"], server["sql_arg"], args.mode, prefix)
+            name, label = args.server, server.get("label", args.server)
+            if args.mode == "table":
+                name, label = name + "-table", label + ", values read from table columns"
+            out = await run_all(executor, generators, args.n, args.seed, args.batch, name, label)
     t = out["total"]
     print(f"\n{t['values']} values: {t['pass']} pass, {t['note']} note, {t['fail']} fail, {t['error']} error "
           f"({out['queries']} queries)")
@@ -234,6 +297,8 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=1, help="same seed, same values (default 1)")
     parser.add_argument("--batch", type=int, default=20, help="values per query (default 20)")
     parser.add_argument("--only", nargs="*", help="run only these types, e.g. INTERVAL TIME")
+    parser.add_argument("--mode", choices=["literal", "table"], default="literal",
+                        help="literal: values typed into the query (default). table: values stored in a table and read back")
     parser.add_argument("--dry-run", action="store_true", help="print sample queries and exit")
     asyncio.run(main_async(parser.parse_args()))
 
