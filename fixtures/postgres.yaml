@@ -1,0 +1,295 @@
+# PostgreSQL type fixtures.
+# Each one: a SQL expression, and what a correct MCP server should hand the agent.
+# The harness runs:  SELECT <sql> AS v
+#
+# expected: the correct JSON value
+# notes:    lossless but awkward forms (reported as "note", not as a bug)
+# known:    an issue or PR that already covers this type
+#
+# Rule used for "expected": numbers that fit a double exactly are JSON numbers, everything
+# that would lose digits is a string, and types with no JSON form use Postgres's own text.
+
+- id: smallint
+  type: SMALLINT
+  sql: "32767::smallint"
+  expected: 32767
+
+- id: integer
+  type: INTEGER
+  sql: "42::integer"
+  expected: 42
+
+- id: bigint
+  type: BIGINT
+  sql: "42::bigint"
+  expected: 42
+
+- id: bigint_big
+  type: BIGINT above 2^53
+  sql: "9007199254740993::bigint"
+  expected: "9007199254740993"
+  notes:
+    - regex: "9007199254740993"
+      why: exact on the wire as a number, but JavaScript clients round it
+
+- id: bigint_min
+  type: BIGINT minimum
+  sql: "'-9223372036854775808'::bigint"
+  expected: "-9223372036854775808"
+  notes:
+    - regex: "-9223372036854775808"
+      why: exact on the wire as a number, but JavaScript clients round it
+
+- id: real
+  type: REAL
+  sql: "'0.1'::real"
+  expected: 0.1
+  notes:
+    - regex: "0\\.100000001\\d*"
+      why: 32-bit float widened to 64 bits (digits that were never stored)
+
+- id: double
+  type: DOUBLE PRECISION
+  sql: "1.5::double precision"
+  expected: 1.5
+
+- id: double_nan
+  type: DOUBLE PRECISION NaN
+  sql: "'NaN'::double precision"
+  expected: "NaN"
+
+- id: double_inf
+  type: DOUBLE PRECISION Infinity
+  sql: "'Infinity'::double precision"
+  expected: "Infinity"
+
+- id: numeric
+  type: NUMERIC
+  sql: "'12345678901234567890123456789.123456789'::numeric"
+  expected: "12345678901234567890123456789.123456789"
+
+- id: numeric_scale
+  type: NUMERIC(10,2) keeps its scale
+  sql: "'1.10'::numeric(10,2)"
+  expected: "1.10"
+  notes:
+    - regex: "1\\.10?"
+      why: decimal sent as a JSON number (exact here, but not for long values)
+
+- id: numeric_nan
+  type: NUMERIC NaN
+  sql: "'NaN'::numeric"
+  expected: "NaN"
+
+- id: boolean
+  type: BOOLEAN
+  sql: "TRUE"
+  expected: true
+
+- id: text
+  type: TEXT
+  sql: "'héllo'::text"
+  expected: "héllo"
+
+- id: varchar
+  type: VARCHAR
+  sql: "'abc'::varchar(10)"
+  expected: "abc"
+
+- id: char_padded
+  type: CHAR(5) keeps its padding
+  sql: "'ab'::char(5)"
+  expected: "ab   "
+  notes:
+    - equals: "ab"
+      why: padding trimmed (same as Postgres's own cast to text)
+
+- id: bytea
+  type: BYTEA
+  sql: "'\\x00ff'::bytea"
+  expected: "AP8="
+  notes:
+    - equals: "\\x00ff"
+      why: Postgres hex text instead of base64
+
+- id: date
+  type: DATE
+  sql: "'2024-01-01'::date"
+  expected: "2024-01-01"
+  notes:
+    - regex: "2024-01-01T00:00:00(\\.0+)?(Z|\\+00:00)?"
+      why: date with a time part attached
+
+- id: date_infinity
+  type: DATE infinity
+  sql: "'infinity'::date"
+  expected: "infinity"
+
+- id: time
+  type: TIME
+  sql: "'12:34:56.123456'::time"
+  expected: "12:34:56.123456"
+  known: https://github.com/googleapis/mcp-toolbox/issues/4625
+
+- id: timetz
+  type: TIME WITH TIME ZONE
+  sql: "'12:34:56+05:30'::timetz"
+  expected: "12:34:56+05:30"
+
+- id: timestamp
+  type: TIMESTAMP
+  sql: "'2024-01-01 12:34:56'::timestamp"
+  expected: "2024-01-01T12:34:56"
+  notes:
+    - regex: "2024-01-01 12:34:56(\\.0+)?"
+      why: space separator or zero padding
+    - regex: "2024-01-01T12:34:56(\\.0+)?(Z|\\+00:00)"
+      why: zone-less timestamp came back marked as UTC
+
+- id: timestamptz
+  type: TIMESTAMPTZ
+  sql: "'2024-01-01 12:00:00+00'::timestamptz"
+  expected: "2024-01-01T12:00:00Z"
+  notes:
+    - regex: "2024-01-01[T ]12:00:00(\\.0+)?(\\+00(:?00)?| UTC)"
+      why: same instant with an explicit zone, not RFC 3339 form
+    - regex: "2024-01-0[12][T ]\\d\\d:\\d\\d:00(\\.0+)?[+-]\\d\\d(:?\\d\\d)?"
+      why: shown in the session's time zone, not UTC (not compared)
+
+- id: timestamptz_infinity
+  type: TIMESTAMPTZ infinity
+  sql: "'infinity'::timestamptz"
+  expected: "infinity"
+
+- id: interval
+  type: INTERVAL
+  sql: "'1 year 2 mons 3 days 04:05:06'::interval"
+  expected: "1 year 2 mons 3 days 04:05:06"
+  notes:
+    - equals: "P1Y2M3DT4H5M6S"
+      why: ISO 8601 form, same interval
+
+- id: interval_negative_fraction
+  type: INTERVAL negative fraction
+  sql: "'-00:00:00.5'::interval"
+  expected: "-00:00:00.5"
+  notes:
+    - equals: "PT-0.5S"
+      why: ISO 8601 form, same interval
+
+- id: uuid
+  type: UUID
+  sql: "'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::uuid"
+  expected: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+
+- id: json
+  type: JSON
+  sql: "'{\"a\": 1}'::json"
+  expected: {a: 1}
+  notes:
+    - regex: "\\{\"a\": ?1\\}"
+      why: JSON came back as an escaped string, so the client parses twice
+
+- id: jsonb
+  type: JSONB
+  sql: "'{\"a\": [1, \"x\", null]}'::jsonb"
+  expected: {a: [1, "x", null]}
+  notes:
+    - regex: "\\{\"a\": ?\\[1, ?\"x\", ?null\\]\\}"
+      why: JSON came back as an escaped string, so the client parses twice
+
+- id: jsonb_big_number
+  type: JSONB number above 2^53
+  sql: "'{\"n\": 9007199254740993}'::jsonb"
+  expected: {n: 9007199254740993}
+
+- id: int_array
+  type: INTEGER[]
+  sql: "ARRAY[1, 2, 3]"
+  expected: [1, 2, 3]
+
+- id: int_array_empty
+  type: INTEGER[] (empty)
+  sql: "'{}'::integer[]"
+  expected: []
+
+- id: int_array_with_null
+  type: INTEGER[] with a NULL inside
+  sql: "ARRAY[1, NULL, 3]"
+  expected: [1, null, 3]
+
+- id: text_array
+  type: TEXT[]
+  sql: "ARRAY['a', 'b,c', NULL]::text[]"
+  expected: ["a", "b,c", null]
+
+- id: int_array_2d
+  type: INTEGER[][] (two dimensions)
+  sql: "ARRAY[[1, 2], [3, 4]]"
+  expected: [[1, 2], [3, 4]]
+
+- id: int4range
+  type: INT4RANGE
+  sql: "'[1,5)'::int4range"
+  expected: "[1,5)"
+  known: https://github.com/googleapis/mcp-toolbox/issues/4715
+
+- id: daterange
+  type: DATERANGE
+  sql: "'[2024-01-01,)'::daterange"
+  expected: "[2024-01-01,)"
+  known: https://github.com/googleapis/mcp-toolbox/issues/4715
+
+- id: inet
+  type: INET
+  sql: "'192.168.1.1'::inet"
+  expected: "192.168.1.1"
+  notes:
+    - equals: "192.168.1.1/32"
+      why: host address came back with its full-length mask attached
+
+- id: cidr
+  type: CIDR
+  sql: "'192.168.1.0/24'::cidr"
+  expected: "192.168.1.0/24"
+
+- id: macaddr
+  type: MACADDR
+  sql: "'08:00:2b:01:02:03'::macaddr"
+  expected: "08:00:2b:01:02:03"
+
+- id: varbit
+  type: BIT VARYING
+  sql: "B'10101'::bit varying"
+  expected: "10101"
+  known: https://github.com/googleapis/mcp-toolbox/issues/4738
+
+- id: point
+  type: POINT
+  sql: "point(1.5, 2)"
+  expected: "(1.5,2)"
+
+- id: null_integer
+  type: NULL (INTEGER)
+  sql: "NULL::integer"
+  expected: null
+
+- id: null_text
+  type: NULL (TEXT)
+  sql: "NULL::text"
+  expected: null
+
+- id: null_timestamptz
+  type: NULL (TIMESTAMPTZ)
+  sql: "NULL::timestamptz"
+  expected: null
+
+- id: null_array
+  type: NULL (INTEGER[])
+  sql: "NULL::integer[]"
+  expected: null
+
+- id: null_jsonb
+  type: NULL (JSONB)
+  sql: "NULL::jsonb"
+  expected: null
