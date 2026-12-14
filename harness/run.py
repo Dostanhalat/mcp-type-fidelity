@@ -105,7 +105,7 @@ async def run(server_name: str, only: list[str] | None) -> Path:
                 except Exception as exc:  # one bad type must not stop the run
                     cell.update(outcome="error", reason=str(exc)[:300], got="")
                 cells.append(cell)
-                print(f"  {cell['outcome']:5}  {fx['type']:22} {cell['got'][:60]}")
+                print(f"  {cell['outcome']:5}  {str(fx['type']):22} {str(cell['got'])[:60]}")
 
     counts = {k: sum(c["outcome"] == k for c in cells) for k in ("pass", "fail", "note", "error")}
     out = {

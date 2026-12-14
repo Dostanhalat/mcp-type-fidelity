@@ -46,9 +46,10 @@ class PsqlExecutor:
 
     def run_table(self, gen, values):
         self.tables += 1
-        create, select, drop = table_sql(gen, values, f"tf_{os.getpid()}_{self.tables}")
+        setup, select, drop = table_sql(gen, values, f"tf_{os.getpid()}_{self.tables}")
         try:
-            self.psql(create)
+            for statement in setup:
+                self.psql(statement)
             return self.run(select.replace(" ORDER BY i", ""))
         finally:
             try:

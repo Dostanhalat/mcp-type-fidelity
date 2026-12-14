@@ -63,15 +63,26 @@ def batch_sql(gen, values) -> str:
     return "SELECT * FROM (\n  " + "\n  UNION ALL ".join(parts) + "\n) AS t ORDER BY i"
 
 
-def table_sql(gen, values, table: str) -> tuple[str, str, str]:
-    """(create, select, drop) for reading the same values back from a stored column."""
+def table_sql(gen, values, table: str) -> tuple[list[str], str, str]:
+    """(setup statements, select, drop) for reading the same values back from a stored column.
+
+    By default the table is made with CREATE TABLE ... AS SELECT, so the column takes the
+    type of the literal. A generator can set `column` (for example DATE or TINYINT) to get
+    CREATE TABLE (v <column>) plus INSERT instead. That reaches declared types that no
+    literal can produce, which is where drivers that convert by declared type differ.
+    """
     parts = []
     for i, value in enumerate(values):
         names = (" AS i", " AS v") if i == 0 else ("", "")
         parts.append(f"SELECT {i}{names[0]}, {gen.to_sql(value)}{names[1]}")
-    create = f"CREATE TABLE {table} AS\n  " + "\n  UNION ALL ".join(parts)
+    union = "\n  UNION ALL ".join(parts)
+    column = getattr(gen, "column", None)
+    if column:
+        setup = [f"CREATE TABLE {table} (i INTEGER, v {column})", f"INSERT INTO {table} (i, v)\n  {union}"]
+    else:
+        setup = [f"CREATE TABLE {table} AS\n  {union}"]
     select = f"SELECT i, v, {gen.judge('v')} AS j FROM {table} ORDER BY i"
-    return create, select, f"DROP TABLE IF EXISTS {table}"
+    return setup, select, f"DROP TABLE IF EXISTS {table}"
 
 
 def check_result(result) -> None:
@@ -109,8 +120,8 @@ class McpExecutor:
         """The smallest thing someone can paste to see a finding."""
         if self.mode == "table":
             table = f"{self.table_prefix}tf_repro"
-            return (f"CREATE TABLE {table} AS SELECT {gen.to_sql(value)} AS v;\n"
-                    f"SELECT v FROM {table};\nDROP TABLE {table};")
+            setup, _, _ = table_sql(gen, [value], table)
+            return ";\n".join(" ".join(x.split()) for x in setup) + f";\nSELECT v FROM {table};\nDROP TABLE {table};"
         return f"SELECT {gen.to_sql(value)} AS v"
 
     async def rows(self, gen, values) -> list[dict]:
@@ -118,9 +129,10 @@ class McpExecutor:
             return rows_from_result(await self.call(batch_sql(gen, values)))
         self.tables += 1
         table = f"{self.table_prefix}tf_{os.getpid()}_{self.tables}"
-        create, select, drop = table_sql(gen, values, table)
+        setup, select, drop = table_sql(gen, values, table)
         try:
-            check_result(await self.call(create))
+            for statement in setup:
+                check_result(await self.call(statement))
             return rows_from_result(await self.call(select))
         finally:
             try:
@@ -269,7 +281,8 @@ async def main_async(args) -> None:
         for gen in generators:
             sample = list(gen.edges[:2]) + [gen.random(rng)]
             if args.mode == "table":
-                print(f"-- {gen.name}\n" + ";\n".join(table_sql(gen, sample, prefix + "tf_sample")) + ";\n")
+                setup, select, drop = table_sql(gen, sample, prefix + "tf_sample")
+                print(f"-- {gen.name}\n" + ";\n".join(setup + [select, drop]) + ";\n")
             else:
                 print(f"-- {gen.name}\n{batch_sql(gen, sample)}\n")
         return

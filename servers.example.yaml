@@ -53,3 +53,14 @@ toolbox-postgres:
     POSTGRES_PASSWORD: devpass
   sql_tool: execute_sql
   sql_arg: sql
+
+toolbox-sqlite:
+  label: MCP Toolbox (SQLite)
+  fixtures: sqlite
+  generators: sqlite
+  command: ~/toolbox-main/toolbox
+  args: ["--prebuilt", "sqlite", "--stdio"]
+  env:
+    SQLITE_DATABASE: /tmp/type_fidelity.db
+  sql_tool: execute_sql
+  sql_arg: sql

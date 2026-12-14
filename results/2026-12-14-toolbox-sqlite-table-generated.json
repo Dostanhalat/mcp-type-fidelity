@@ -1,0 +1,115 @@
+{
+  "server": "toolbox-sqlite-table",
+  "label": "MCP Toolbox (SQLite), values read from table columns",
+  "date": "2026-12-14",
+  "seed": 1,
+  "queries": 36,
+  "total": {
+    "pass": 13,
+    "note": 143,
+    "fail": 0,
+    "error": 0,
+    "values": 156
+  },
+  "types": [
+    {
+      "type": "DATE",
+      "values": 50,
+      "counts": {
+        "pass": 5,
+        "note": 45,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "DATE",
+          "outcome": "note",
+          "reason": "date with a time part attached",
+          "count": 45,
+          "sql": "CREATE TABLE tf_repro (i INTEGER, v DATE);\nINSERT INTO tf_repro (i, v) SELECT 0 AS i, '2024-01-01' AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"2024-01-01T00:00:00Z\"",
+          "database_says": "~2024-01-01"
+        }
+      ]
+    },
+    {
+      "type": "DATETIME",
+      "values": 53,
+      "counts": {
+        "pass": 4,
+        "note": 49,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "DATETIME",
+          "outcome": "note",
+          "reason": "zone-less datetime came back marked as UTC (Z)",
+          "count": 47,
+          "sql": "CREATE TABLE tf_repro (i INTEGER, v DATETIME);\nINSERT INTO tf_repro (i, v) SELECT 0 AS i, '2024-01-01 12:34:56' AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"2024-01-01T12:34:56Z\"",
+          "database_says": "~2024-01-01 12:34:56"
+        },
+        {
+          "type": "DATETIME",
+          "outcome": "note",
+          "reason": "datetime text rewritten (T separator or padded fraction)",
+          "count": 1,
+          "sql": "CREATE TABLE tf_repro (i INTEGER, v DATETIME);\nINSERT INTO tf_repro (i, v) SELECT 0 AS i, '2024-01-01 12:34:56+05:30' AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"2024-01-01T12:34:56+05:30\"",
+          "database_says": "~2024-01-01 12:34:56+05:30"
+        },
+        {
+          "type": "DATETIME",
+          "outcome": "note",
+          "reason": "date with a time part attached",
+          "count": 1,
+          "sql": "CREATE TABLE tf_repro (i INTEGER, v DATETIME);\nINSERT INTO tf_repro (i, v) SELECT 0 AS i, '2024-01-01' AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"2024-01-01T00:00:00Z\"",
+          "database_says": "~2024-01-01"
+        }
+      ]
+    },
+    {
+      "type": "TIMESTAMP",
+      "values": 53,
+      "counts": {
+        "pass": 4,
+        "note": 49,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "TIMESTAMP",
+          "outcome": "note",
+          "reason": "zone-less datetime came back marked as UTC (Z)",
+          "count": 47,
+          "sql": "CREATE TABLE tf_repro (i INTEGER, v TIMESTAMP);\nINSERT INTO tf_repro (i, v) SELECT 0 AS i, '2024-01-01 12:34:56' AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"2024-01-01T12:34:56Z\"",
+          "database_says": "~2024-01-01 12:34:56"
+        },
+        {
+          "type": "TIMESTAMP",
+          "outcome": "note",
+          "reason": "datetime text rewritten (T separator or padded fraction)",
+          "count": 1,
+          "sql": "CREATE TABLE tf_repro (i INTEGER, v TIMESTAMP);\nINSERT INTO tf_repro (i, v) SELECT 0 AS i, '2024-01-01 12:34:56+05:30' AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"2024-01-01T12:34:56+05:30\"",
+          "database_says": "~2024-01-01 12:34:56+05:30"
+        },
+        {
+          "type": "TIMESTAMP",
+          "outcome": "note",
+          "reason": "date with a time part attached",
+          "count": 1,
+          "sql": "CREATE TABLE tf_repro (i INTEGER, v TIMESTAMP);\nINSERT INTO tf_repro (i, v) SELECT 0 AS i, '2024-01-01' AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"2024-01-01T00:00:00Z\"",
+          "database_says": "~2024-01-01"
+        }
+      ]
+    }
+  ]
+}

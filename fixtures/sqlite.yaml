@@ -1,0 +1,142 @@
+# SQLite type fixtures.
+# Each one: a SQL expression, and what a correct MCP server should hand the agent.
+# The harness runs:  SELECT <sql> AS v
+#
+# expected: the correct JSON value
+# notes:    lossless but awkward forms (reported as "note", not as a bug)
+# known:    an issue or PR that already covers this type
+#
+# SQLite stores every value as NULL, INTEGER, REAL, TEXT or BLOB. Rule used for
+# "expected": the storage class decides. TEXT is always a JSON string, whatever it
+# looks like. The one exception is the result of json(), which is JSON on purpose.
+
+- id: integer
+  type: INTEGER
+  sql: "42"
+  expected: 42
+
+- id: integer_max
+  type: INTEGER maximum
+  sql: "9223372036854775807"
+  expected: "9223372036854775807"
+  notes:
+    - regex: "9223372036854775807"
+      why: exact on the wire as a number, but JavaScript clients round it
+
+- id: real
+  type: REAL
+  sql: "1.5"
+  expected: 1.5
+
+- id: real_third
+  type: REAL with 16 digits
+  sql: "1.0 / 3"
+  expected: 0.3333333333333333
+
+- id: real_infinity
+  type: REAL Infinity
+  sql: "9e999"
+  expected: "Infinity"
+
+- id: text
+  type: TEXT
+  sql: "'héllo'"
+  expected: "héllo"
+
+- id: text_empty
+  type: TEXT (empty)
+  sql: "''"
+  expected: ""
+
+- id: text_digits
+  type: TEXT that reads as a number
+  sql: "'94105'"
+  expected: "94105"
+  known: https://github.com/googleapis/mcp-toolbox/issues/4583
+
+- id: text_leading_zero
+  type: TEXT with a leading zero
+  sql: "'007'"
+  expected: "007"
+
+- id: text_true
+  type: TEXT that reads as a boolean
+  sql: "'true'"
+  expected: "true"
+  known: https://github.com/googleapis/mcp-toolbox/issues/4583
+
+- id: text_null
+  type: TEXT that reads as null
+  sql: "'null'"
+  expected: "null"
+  known: https://github.com/googleapis/mcp-toolbox/issues/4583
+
+- id: text_object
+  type: TEXT that reads as a JSON object
+  sql: "'{\"a\": 1}'"
+  expected: "{\"a\": 1}"
+  notes:
+    - equals: {a: 1}
+      why: plain text that happens to be JSON came back parsed (cannot be told apart from json())
+
+- id: text_quoted
+  type: TEXT with its own quotes
+  sql: "'\"hi\"'"
+  expected: "\"hi\""
+
+- id: blob
+  type: BLOB
+  sql: "x'00ff'"
+  expected: "AP8="
+
+- id: blob_digits
+  type: BLOB whose bytes read as a number
+  sql: "x'313233'"
+  expected: "MTIz"
+
+- id: json
+  type: JSON from json()
+  sql: "json('{\"a\": 1}')"
+  expected: {a: 1}
+  notes:
+    - regex: "\\{\"a\": ?1\\}"
+      why: JSON came back as an escaped string, so the client parses twice
+
+- id: json_big_number
+  type: JSON number above 2^53
+  sql: "json('{\"n\": 9007199254740993}')"
+  expected: {n: 9007199254740993}
+  notes:
+    - regex: "\\{\"n\": ?9007199254740993\\}"
+      why: JSON came back as an escaped string, so the client parses twice
+
+- id: date
+  type: date text
+  sql: "date('2024-01-01')"
+  expected: "2024-01-01"
+
+- id: datetime
+  type: datetime text
+  sql: "datetime('2024-01-01 12:34:56')"
+  expected: "2024-01-01 12:34:56"
+  notes:
+    - regex: "2024-01-01T12:34:56(\\.0+)?Z?"
+      why: datetime text rewritten in RFC 3339 form
+
+- id: boolean
+  type: TRUE (stored as 1)
+  sql: "TRUE"
+  expected: 1
+  notes:
+    - equals: true
+      why: 1 shown as a JSON boolean
+
+- id: null_integer
+  type: "NULL"
+  sql: "NULL"
+  expected: null
+
+- id: null_cast_text
+  type: NULL (TEXT)
+  sql: "CAST(NULL AS TEXT)"
+  expected: null

@@ -6,6 +6,7 @@ fails, and that one bad value is isolated instead of sinking its batch.
 """
 
 import asyncio
+import copy
 import json
 import re
 import sys
@@ -32,8 +33,8 @@ class FakeSession:
         sql = args["sql"]
         self.log.append(sql.split()[0] + " " + re.search(r"tf_\w+", sql).group(0))
         name = re.search(r"tf_\w+", sql).group(0)
-        if sql.startswith("CREATE"):
-            self.tables[name] = [int(x) for x in re.findall(r"'(-?\d+)'::INTEGER", sql)]
+        if sql.startswith("CREATE") or sql.startswith("INSERT"):
+            self.tables.setdefault(name, []).extend(int(x) for x in re.findall(r"'(-?\d+)'::INTEGER", sql))
             return result("null")
         if sql.startswith("SELECT"):
             if 13 in self.tables[name]:
@@ -51,8 +52,8 @@ def main() -> int:
         bad += not ok
         print(("pass  " if ok else "FAIL  ") + name)
 
-    create, select, drop = table_sql(INTEGER, [1, 2], "tf_x")
-    check("create stores the literals", create.startswith("CREATE TABLE tf_x AS") and "'2'::INTEGER" in create)
+    setup, select, drop = table_sql(INTEGER, [1, 2], "tf_x")
+    check("create stores the literals", len(setup) == 1 and setup[0].startswith("CREATE TABLE tf_x AS") and "'2'::INTEGER" in setup[0])
     check("select reads the column and judges the column", select == "SELECT i, v, (v)::text AS j FROM tf_x ORDER BY i")
     check("drop names the table", drop == "DROP TABLE IF EXISTS tf_x")
 
@@ -71,6 +72,16 @@ def main() -> int:
     check("tables are dropped after failures too", session.tables == {})
 
     ex = McpExecutor(FakeSession(), "execute_sql", "sql", mode="table", table_prefix="ds.")
+    typed = copy.copy(INTEGER)
+    typed.column = "SMALLINT"
+    setup, _, _ = table_sql(typed, [1, 2], "tf_y")
+    check("a declared column gives CREATE then INSERT", [x.split()[0] for x in setup] == ["CREATE", "INSERT"]
+          and "(i INTEGER, v SMALLINT)" in setup[0])
+    session = FakeSession()
+    got = asyncio.run(McpExecutor(session, "execute_sql", "sql", mode="table").fetch(typed, [5, 6]))
+    check("declared column round trip", [g[1].literal for g in got] == ["5", "6"]
+          and [x.split()[0] for x in session.log] == ["CREATE", "INSERT", "SELECT", "DROP"])
+
     check("repro is three statements with the prefix", ex.repro(INTEGER, 7).count(";") == 3 and "ds.tf_repro" in ex.repro(INTEGER, 7))
     ex = McpExecutor(FakeSession(), "execute_sql", "sql")
     check("literal mode repro is unchanged", ex.repro(INTEGER, 7) == "SELECT '7'::INTEGER AS v")
