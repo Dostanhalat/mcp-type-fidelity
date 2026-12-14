@@ -1,0 +1,483 @@
+{
+  "server": "toolbox-postgres",
+  "label": "MCP Toolbox (Postgres)",
+  "date": "2026-12-14",
+  "counts": {
+    "pass": 26,
+    "fail": 12,
+    "note": 7,
+    "error": 2
+  },
+  "cells": [
+    {
+      "id": "smallint",
+      "type": "SMALLINT",
+      "sql": "SELECT 32767::smallint AS v",
+      "expected": "32767",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "32767"
+    },
+    {
+      "id": "integer",
+      "type": "INTEGER",
+      "sql": "SELECT 42::integer AS v",
+      "expected": "42",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "42"
+    },
+    {
+      "id": "bigint",
+      "type": "BIGINT",
+      "sql": "SELECT 42::bigint AS v",
+      "expected": "42",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "42"
+    },
+    {
+      "id": "bigint_big",
+      "type": "BIGINT above 2^53",
+      "sql": "SELECT 9007199254740993::bigint AS v",
+      "expected": "\"9007199254740993\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "exact on the wire as a number, but JavaScript clients round it",
+      "got": "9007199254740993"
+    },
+    {
+      "id": "bigint_min",
+      "type": "BIGINT minimum",
+      "sql": "SELECT '-9223372036854775808'::bigint AS v",
+      "expected": "\"-9223372036854775808\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "exact on the wire as a number, but JavaScript clients round it",
+      "got": "-9223372036854775808"
+    },
+    {
+      "id": "real",
+      "type": "REAL",
+      "sql": "SELECT '0.1'::real AS v",
+      "expected": "0.1",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "0.1"
+    },
+    {
+      "id": "double",
+      "type": "DOUBLE PRECISION",
+      "sql": "SELECT 1.5::double precision AS v",
+      "expected": "1.5",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "1.5"
+    },
+    {
+      "id": "double_nan",
+      "type": "DOUBLE PRECISION NaN",
+      "sql": "SELECT 'NaN'::double precision AS v",
+      "expected": "\"NaN\"",
+      "known": "",
+      "outcome": "error",
+      "reason": "Expecting value: line 1 column 1 (char 0)",
+      "got": ""
+    },
+    {
+      "id": "double_inf",
+      "type": "DOUBLE PRECISION Infinity",
+      "sql": "SELECT 'Infinity'::double precision AS v",
+      "expected": "\"Infinity\"",
+      "known": "",
+      "outcome": "error",
+      "reason": "Expecting value: line 1 column 1 (char 0)",
+      "got": ""
+    },
+    {
+      "id": "numeric",
+      "type": "NUMERIC",
+      "sql": "SELECT '12345678901234567890123456789.123456789'::numeric AS v",
+      "expected": "\"12345678901234567890123456789.123456789\"",
+      "known": "",
+      "outcome": "fail",
+      "reason": "sent as a JSON number where a string is needed to keep every digit",
+      "got": "12345678901234567890123456789.123456789"
+    },
+    {
+      "id": "numeric_scale",
+      "type": "NUMERIC(10,2) keeps its scale",
+      "sql": "SELECT '1.10'::numeric(10,2) AS v",
+      "expected": "\"1.10\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "decimal sent as a JSON number (exact here, but not for long values)",
+      "got": "1.10"
+    },
+    {
+      "id": "numeric_nan",
+      "type": "NUMERIC NaN",
+      "sql": "SELECT 'NaN'::numeric AS v",
+      "expected": "\"NaN\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"NaN\""
+    },
+    {
+      "id": "boolean",
+      "type": "BOOLEAN",
+      "sql": "SELECT TRUE AS v",
+      "expected": "true",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "true"
+    },
+    {
+      "id": "text",
+      "type": "TEXT",
+      "sql": "SELECT 'héllo'::text AS v",
+      "expected": "\"héllo\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"héllo\""
+    },
+    {
+      "id": "varchar",
+      "type": "VARCHAR",
+      "sql": "SELECT 'abc'::varchar(10) AS v",
+      "expected": "\"abc\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"abc\""
+    },
+    {
+      "id": "char_padded",
+      "type": "CHAR(5) keeps its padding",
+      "sql": "SELECT 'ab'::char(5) AS v",
+      "expected": "\"ab   \"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"ab   \""
+    },
+    {
+      "id": "bytea",
+      "type": "BYTEA",
+      "sql": "SELECT '\\x00ff'::bytea AS v",
+      "expected": "\"AP8=\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"AP8=\""
+    },
+    {
+      "id": "date",
+      "type": "DATE",
+      "sql": "SELECT '2024-01-01'::date AS v",
+      "expected": "\"2024-01-01\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "date with a time part attached",
+      "got": "\"2024-01-01T00:00:00Z\""
+    },
+    {
+      "id": "date_infinity",
+      "type": "DATE infinity",
+      "sql": "SELECT 'infinity'::date AS v",
+      "expected": "\"infinity\"",
+      "known": "",
+      "outcome": "fail",
+      "reason": "sent as a JSON number where a string is needed to keep every digit",
+      "got": "1"
+    },
+    {
+      "id": "time",
+      "type": "TIME",
+      "sql": "SELECT '12:34:56.123456'::time AS v",
+      "expected": "\"12:34:56.123456\"",
+      "known": "https://github.com/googleapis/mcp-toolbox/issues/4625",
+      "outcome": "fail",
+      "reason": "internal struct leaked instead of the canonical text",
+      "got": "{\"Microseconds\": 45296123456, \"Valid\": true}"
+    },
+    {
+      "id": "timetz",
+      "type": "TIME WITH TIME ZONE",
+      "sql": "SELECT '12:34:56+05:30'::timetz AS v",
+      "expected": "\"12:34:56+05:30\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"12:34:56+05:30\""
+    },
+    {
+      "id": "timestamp",
+      "type": "TIMESTAMP",
+      "sql": "SELECT '2024-01-01 12:34:56'::timestamp AS v",
+      "expected": "\"2024-01-01T12:34:56\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "zone-less timestamp came back marked as UTC",
+      "got": "\"2024-01-01T12:34:56Z\""
+    },
+    {
+      "id": "timestamptz",
+      "type": "TIMESTAMPTZ",
+      "sql": "SELECT '2024-01-01 12:00:00+00'::timestamptz AS v",
+      "expected": "\"2024-01-01T12:00:00Z\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "shown in the session's time zone, not UTC (not compared)",
+      "got": "\"2024-01-01T07:00:00-05:00\""
+    },
+    {
+      "id": "timestamptz_infinity",
+      "type": "TIMESTAMPTZ infinity",
+      "sql": "SELECT 'infinity'::timestamptz AS v",
+      "expected": "\"infinity\"",
+      "known": "",
+      "outcome": "fail",
+      "reason": "sent as a JSON number where a string is needed to keep every digit",
+      "got": "1"
+    },
+    {
+      "id": "interval",
+      "type": "INTERVAL",
+      "sql": "SELECT '1 year 2 mons 3 days 04:05:06'::interval AS v",
+      "expected": "\"1 year 2 mons 3 days 04:05:06\"",
+      "known": "",
+      "outcome": "fail",
+      "reason": "internal struct leaked instead of the canonical text",
+      "got": "{\"Microseconds\": 14706000000, \"Days\": 3, \"Months\": 14, \"Valid\": true}"
+    },
+    {
+      "id": "interval_negative_fraction",
+      "type": "INTERVAL negative fraction",
+      "sql": "SELECT '-00:00:00.5'::interval AS v",
+      "expected": "\"-00:00:00.5\"",
+      "known": "",
+      "outcome": "fail",
+      "reason": "internal struct leaked instead of the canonical text",
+      "got": "{\"Microseconds\": -500000, \"Days\": 0, \"Months\": 0, \"Valid\": true}"
+    },
+    {
+      "id": "uuid",
+      "type": "UUID",
+      "sql": "SELECT 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::uuid AS v",
+      "expected": "\"a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11\""
+    },
+    {
+      "id": "json",
+      "type": "JSON",
+      "sql": "SELECT '{\"a\": 1}'::json AS v",
+      "expected": "{\"a\": 1}",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "{\"a\": 1}"
+    },
+    {
+      "id": "jsonb",
+      "type": "JSONB",
+      "sql": "SELECT '{\"a\": [1, \"x\", null]}'::jsonb AS v",
+      "expected": "{\"a\": [1, \"x\", null]}",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "{\"a\": [1, \"x\", null]}"
+    },
+    {
+      "id": "jsonb_big_number",
+      "type": "JSONB number above 2^53",
+      "sql": "SELECT '{\"n\": 9007199254740993}'::jsonb AS v",
+      "expected": "{\"n\": 9007199254740993}",
+      "known": "",
+      "outcome": "fail",
+      "reason": "differs from the expected value",
+      "got": "{\"n\": 9007199254740992}"
+    },
+    {
+      "id": "int_array",
+      "type": "INTEGER[]",
+      "sql": "SELECT ARRAY[1, 2, 3] AS v",
+      "expected": "[1, 2, 3]",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "[1, 2, 3]"
+    },
+    {
+      "id": "int_array_empty",
+      "type": "INTEGER[] (empty)",
+      "sql": "SELECT '{}'::integer[] AS v",
+      "expected": "[]",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "[]"
+    },
+    {
+      "id": "int_array_with_null",
+      "type": "INTEGER[] with a NULL inside",
+      "sql": "SELECT ARRAY[1, NULL, 3] AS v",
+      "expected": "[1, null, 3]",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "[1, null, 3]"
+    },
+    {
+      "id": "text_array",
+      "type": "TEXT[]",
+      "sql": "SELECT ARRAY['a', 'b,c', NULL]::text[] AS v",
+      "expected": "[\"a\", \"b,c\", null]",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "[\"a\", \"b,c\", null]"
+    },
+    {
+      "id": "int_array_2d",
+      "type": "INTEGER[][] (two dimensions)",
+      "sql": "SELECT ARRAY[[1, 2], [3, 4]] AS v",
+      "expected": "[[1, 2], [3, 4]]",
+      "known": "",
+      "outcome": "fail",
+      "reason": "differs from the expected value",
+      "got": "[1, 2, 3, 4]"
+    },
+    {
+      "id": "int4range",
+      "type": "INT4RANGE",
+      "sql": "SELECT '[1,5)'::int4range AS v",
+      "expected": "\"[1,5)\"",
+      "known": "https://github.com/googleapis/mcp-toolbox/issues/4715",
+      "outcome": "fail",
+      "reason": "internal struct leaked instead of the canonical text",
+      "got": "{\"Lower\": 1, \"Upper\": 5, \"LowerType\": 105, \"UpperType\": 101, \"Valid\": true}"
+    },
+    {
+      "id": "daterange",
+      "type": "DATERANGE",
+      "sql": "SELECT '[2024-01-01,)'::daterange AS v",
+      "expected": "\"[2024-01-01,)\"",
+      "known": "https://github.com/googleapis/mcp-toolbox/issues/4715",
+      "outcome": "fail",
+      "reason": "internal struct leaked instead of the canonical text",
+      "got": "{\"Lower\": \"2024-01-01T00:00:00Z\", \"Upper\": null, \"LowerType\": 105, \"UpperType\": 85, \"Valid\": true}"
+    },
+    {
+      "id": "inet",
+      "type": "INET",
+      "sql": "SELECT '192.168.1.1'::inet AS v",
+      "expected": "\"192.168.1.1\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "host address came back with its full-length mask attached",
+      "got": "\"192.168.1.1/32\""
+    },
+    {
+      "id": "cidr",
+      "type": "CIDR",
+      "sql": "SELECT '192.168.1.0/24'::cidr AS v",
+      "expected": "\"192.168.1.0/24\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"192.168.1.0/24\""
+    },
+    {
+      "id": "macaddr",
+      "type": "MACADDR",
+      "sql": "SELECT '08:00:2b:01:02:03'::macaddr AS v",
+      "expected": "\"08:00:2b:01:02:03\"",
+      "known": "",
+      "outcome": "fail",
+      "reason": "differs from the expected value",
+      "got": "\"CAArAQID\""
+    },
+    {
+      "id": "varbit",
+      "type": "BIT VARYING",
+      "sql": "SELECT B'10101'::bit varying AS v",
+      "expected": "\"10101\"",
+      "known": "https://github.com/googleapis/mcp-toolbox/issues/4738",
+      "outcome": "fail",
+      "reason": "internal struct leaked instead of the canonical text",
+      "got": "{\"Bytes\": \"qA==\", \"Len\": 5, \"Valid\": true}"
+    },
+    {
+      "id": "point",
+      "type": "POINT",
+      "sql": "SELECT point(1.5, 2) AS v",
+      "expected": "\"(1.5,2)\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"(1.5,2)\""
+    },
+    {
+      "id": "null_integer",
+      "type": "NULL (INTEGER)",
+      "sql": "SELECT NULL::integer AS v",
+      "expected": "null",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "null"
+    },
+    {
+      "id": "null_text",
+      "type": "NULL (TEXT)",
+      "sql": "SELECT NULL::text AS v",
+      "expected": "null",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "null"
+    },
+    {
+      "id": "null_timestamptz",
+      "type": "NULL (TIMESTAMPTZ)",
+      "sql": "SELECT NULL::timestamptz AS v",
+      "expected": "null",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "null"
+    },
+    {
+      "id": "null_array",
+      "type": "NULL (INTEGER[])",
+      "sql": "SELECT NULL::integer[] AS v",
+      "expected": "null",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "null"
+    },
+    {
+      "id": "null_jsonb",
+      "type": "NULL (JSONB)",
+      "sql": "SELECT NULL::jsonb AS v",
+      "expected": "null",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "null"
+    }
+  ]
+}

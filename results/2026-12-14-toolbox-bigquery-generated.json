@@ -1,0 +1,46 @@
+{
+  "server": "toolbox-bigquery",
+  "label": "MCP Toolbox (BigQuery)",
+  "date": "2026-12-14",
+  "seed": 1,
+  "queries": 9,
+  "total": {
+    "pass": 53,
+    "note": 0,
+    "fail": 65,
+    "error": 0,
+    "values": 118
+  },
+  "types": [
+    {
+      "type": "INTERVAL",
+      "values": 118,
+      "counts": {
+        "pass": 53,
+        "note": 0,
+        "fail": 65,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "INTERVAL",
+          "outcome": "fail",
+          "reason": "fraction digits differ from the database's canonical text",
+          "count": 38,
+          "sql": "SELECT INTERVAL '0-0 0 0:0:0.5' YEAR TO SECOND AS v",
+          "got": "\"0-0 0 0:0:0.5\"",
+          "database_says": "0-0 0 0:0:0.500"
+        },
+        {
+          "type": "INTERVAL",
+          "outcome": "fail",
+          "reason": "text differs from the database's canonical text",
+          "count": 27,
+          "sql": "SELECT INTERVAL '0-0 0 -0:0:0.5' YEAR TO SECOND AS v",
+          "got": "\"0-0 0 0:0:0.5\"",
+          "database_says": "0-0 0 -0:0:0.500"
+        }
+      ]
+    }
+  ]
+}
