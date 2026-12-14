@@ -19,7 +19,8 @@ from decimal import Decimal, InvalidOperation
 
 from rules import WireNumber, parse_wire
 
-SAFE_INT = 2**53
+SAFE_INT = 2**53 - 1          # RFC 8259: integers up to here read the same in every JSON parser
+SAFE_DIGITS = 15               # significant digits a double is guaranteed to carry
 PASS = ("pass", "")
 
 
@@ -58,7 +59,7 @@ def integer(v, j, value):
         return "fail", f"integer came back as {kind(v)}"
     if v.literal == j:
         if abs(value) > SAFE_INT:
-            return "note", "exact on the wire as a number, but JavaScript clients round it"
+            return "note", "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)"
         return PASS
     if as_decimal(v.literal) == Decimal(j):
         return "note", "integer written in another form (exponent or decimal point)"
@@ -104,8 +105,8 @@ def decimal(v, j, value):
         got = as_decimal(v.literal)
         if got is None or got != want:
             return "fail", "decimal changed (digits lost)"
-        if len(want.normalize().as_tuple().digits) > 15:
-            return "fail", "sent as a JSON number where a string is needed to keep every digit"
+        if len(want.normalize().as_tuple().digits) > SAFE_DIGITS:
+            return "note", "exact on the wire as a number, but longer than a double holds, so most JSON parsers round it"
         return "note", "decimal sent as a JSON number (exact here, but not for long values)"
     return "fail", f"decimal came back as {kind(v)}"
 
@@ -113,6 +114,10 @@ def decimal(v, j, value):
 def boolean(v, j, value):
     if v is value:
         return PASS
+    if isinstance(v, WireNumber) and v.literal == ("1" if value else "0"):
+        return "note", "boolean sent as 1 or 0"
+    if isinstance(v, str) and v.lower() == ("true" if value else "false"):
+        return "note", "boolean sent as a string"
     return "fail", f"boolean came back as {kind(v)}"
 
 
@@ -149,10 +154,45 @@ def exact_text(v, j, value):
     if isinstance(v, (dict, list)):
         return "fail", "internal struct leaked instead of the canonical text"
     if isinstance(v, str):
-        if trim_fraction(v) == trim_fraction(j):
-            return "fail", "fraction digits differ from the database's canonical text"
         return "fail", "text differs from the database's canonical text"
     return "fail", f"came back as {kind(v)}"
+
+
+BQ_INTERVAL = re.compile(r"(-?)(\d+)-(\d+) (-?\d+) (-?)(\d+):(\d+):(\d+)(?:\.(\d+))?$")
+
+
+def parse_interval_bq(text: str):
+    """'1-2 3 -4:5:6.5' -> (months, days, nanoseconds), the three parts BigQuery keeps apart."""
+    m = BQ_INTERVAL.match(text.strip())
+    if not m:
+        return None
+    s1, y, mo, d, s2, h, mi, s, frac = m.groups()
+    months = (int(y) * 12 + int(mo)) * (-1 if s1 else 1)
+    nanos = ((int(h) * 3600 + int(mi) * 60 + int(s)) * 10**9 + int((frac or "0").ljust(9, "0")[:9])) * (-1 if s2 else 1)
+    return months, int(d), nanos
+
+
+def interval_bq(v, j, value):
+    """BigQuery INTERVAL: the canonical text is right, the same interval spelled another way is a note."""
+    want = parse_interval_bq(j)
+    if want is None:
+        return "error", "could not read the database's interval text (harness problem)"
+    if v == j:
+        return PASS
+    if isinstance(v, (dict, list)):
+        return "fail", "internal struct leaked instead of the canonical text"
+    if not isinstance(v, str):
+        return "fail", f"interval came back as {kind(v)}"
+    got = parse_interval_bq(v)
+    if got is None:
+        return "fail", "interval in an unreadable form"
+    if got == want:
+        if trim_fraction(v) == trim_fraction(j):
+            return "note", "same interval, fraction digits padded or trimmed"
+        return "note", "same interval in another text form"
+    if tuple(abs(x) for x in got) == tuple(abs(x) for x in want):
+        return "fail", "interval changed (a minus sign was lost)"
+    return "fail", "interval changed"
 
 
 # ----------------------------------------------------------- dates, times
@@ -199,9 +239,25 @@ def parse_instant(text: str):
     return tuple(int(g) for g in m.groups()[:6]), (m.group(7) or "").rstrip("0"), offset
 
 
+def days_from_civil(y: int, m: int, d: int) -> int:
+    """Days since 1970-01-01 in the proleptic Gregorian calendar. Works for any year, 0000 included."""
+    y -= m <= 2
+    era = y // 400
+    yoe = y - era * 400
+    doy = (153 * (m + (-3 if m > 2 else 9)) + 2) // 5 + d - 1
+    return era * 146097 + yoe * 365 + yoe // 4 - yoe // 100 + doy - 719468
+
+
+def instant_ns(parsed) -> int:
+    """A parse_instant result with an offset -> nanoseconds since 1970-01-01T00:00:00Z."""
+    (y, mo, d, h, mi, s), frac, offset = parsed
+    seconds = days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + s - offset * 60
+    return seconds * 10**9 + int((frac or "0").ljust(9, "0")[:9])
+
+
 def timestamp(v, j, value):
     want = parse_instant(j)
-    if want is None or want[2] != 0:
+    if want is None or want[2] is None:
         return "error", "could not read the database's timestamp text (harness problem)"
     if not isinstance(v, str):
         return "fail", f"timestamp came back as {kind(v)}"
@@ -210,13 +266,16 @@ def timestamp(v, j, value):
         return "fail", "timestamp in an unreadable form"
     if got[2] is None:
         return "fail", "timestamp without a time zone"
-    if got[2] != 0:
-        return "note", "timestamp with a non-UTC offset (not compared)"
-    if got[:2] != want[:2]:
+    moved = instant_ns(got) - instant_ns(want)
+    if moved:
+        if got[2] != 0 and abs(moved) < 60 * 10**9:
+            return "fail", "moment moved by seconds (the local offset has seconds, which hh:mm cannot show)"
         return "fail", "timestamp changed"
+    if got[2] != 0:
+        return "note", "same moment, shown with a non-UTC offset"
     if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z", v):
         return PASS
-    return "note", "same instant, but not RFC 3339 with Z"
+    return "note", "same moment, but not RFC 3339 with Z"
 
 
 # ------------------------------------------------------- structured values
@@ -243,6 +302,11 @@ def json_value(v, j, value):
     if isinstance(want, dict) and isinstance(v, list):
         return "fail", "field names lost (object came back as a bare array)"
     if isinstance(v, str):
+        try:
+            if deep_same(parse_wire(v), want):
+                return "note", "structured value sent as a JSON string (needs a second parse)"
+        except ValueError:
+            pass
         return "fail", "structured value came back as a string"
     if isinstance(want, list) and isinstance(v, list) and len(v) == len(want) and any(isinstance(x, list) for x in v):
         return "fail", "field names lost inside the array"

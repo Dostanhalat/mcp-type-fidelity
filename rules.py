@@ -93,7 +93,9 @@ def why_it_failed(got, expected) -> str:
     if isinstance(expected, str) and isinstance(got, dict):
         return "internal struct leaked instead of the canonical text"
     if isinstance(expected, str) and isinstance(got, WireNumber):
-        return "sent as a JSON number where a string is needed to keep every digit"
+        if re.fullmatch(r"-?\d+(\.\d+)?", expected):
+            return "number came back with different digits"
+        return "came back as a number instead of text"
     if isinstance(expected, (int, float)) and isinstance(got, str):
         return "number came back as a string"
     if isinstance(expected, (dict, list)) and isinstance(got, str):
@@ -103,6 +105,8 @@ def why_it_failed(got, expected) -> str:
 
 def matches_note(got, note: dict) -> bool:
     """A note is a known lossless but awkward form listed in the fixture."""
+    if note.get("as") == "number" and not isinstance(got, WireNumber):
+        return False
     if "equals" in note:
         return same(got, note["equals"])
     if "regex" in note:

@@ -30,7 +30,7 @@
   expected: "9007199254740993"
   notes:
     - regex: "9007199254740993"
-      why: exact on the wire as a number, but JavaScript clients round it
+      why: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
 - id: bigint_min
   type: BIGINT minimum
@@ -38,7 +38,7 @@
   expected: "-9223372036854775808"
   notes:
     - regex: "-9223372036854775808"
-      why: exact on the wire as a number, but JavaScript clients round it
+      why: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
 - id: real
   type: REAL
@@ -67,6 +67,10 @@
   type: NUMERIC
   sql: "'12345678901234567890123456789.123456789'::numeric"
   expected: "12345678901234567890123456789.123456789"
+  notes:
+    - regex: "12345678901234567890123456789\\.1234567890*"
+      as: number
+      why: exact on the wire as a number, but longer than a double holds, so most JSON parsers round it
 
 - id: numeric_scale
   type: NUMERIC(10,2) keeps its scale
@@ -154,7 +158,7 @@
     - regex: "2024-01-01[T ]12:00:00(\\.0+)?(\\+00(:?00)?| UTC)"
       why: same instant with an explicit zone, not RFC 3339 form
     - regex: "2024-01-0[12][T ]\\d\\d:\\d\\d:00(\\.0+)?[+-]\\d\\d(:?\\d\\d)?"
-      why: shown in the session's time zone, not UTC (not compared)
+      why: shown in the server's local time zone, not UTC
 
 - id: timestamptz_infinity
   type: TIMESTAMPTZ infinity

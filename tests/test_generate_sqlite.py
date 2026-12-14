@@ -28,7 +28,7 @@ CASES = [
     (text, "abc", W("123"), "abc", "error", "text mark"),
     (text, "abc", "abc", "abc", "error", "text mark"),
     (integer, W("42"), "~42", 42, "pass", ""),
-    (integer, W("9007199254740993"), "~9007199254740993", 9007199254740993, "note", "JavaScript"),
+    (integer, W("9007199254740993"), "~9007199254740993", 9007199254740993, "note", "RFC 8259"),
     (integer, W("9007199254740992"), "~9007199254740993", 9007199254740993, "fail", "digits lost"),
     (blob, "AP8=", "~00FF", b"\x00\xff", "pass", ""),
     (blob, W("123"), "~313233", b"123", "fail", "a number"),

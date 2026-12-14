@@ -21,7 +21,7 @@
   expected: "9223372036854775807"
   notes:
     - regex: "9223372036854775807"
-      why: exact on the wire as a number, but JavaScript clients round it
+      why: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
 - id: real
   type: REAL

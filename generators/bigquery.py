@@ -350,7 +350,7 @@ def interval_shrink(v):
 
 
 INTERVAL = Gen(
-    "INTERVAL", "INTERVAL", interval_literal, cast_string, cmp.exact_text, interval_random,
+    "INTERVAL", "INTERVAL", interval_literal, cast_string, cmp.interval_bq, interval_random,
     edges=[(1, 0, 0, 1, 0, 1, 0, 0, 0, ""), (1, 1, 2, 1, 3, 1, 4, 5, 6, ""), (1, 0, 0, 1, 0, 1, 0, 0, 0, "5"),
            (1, 0, 0, 1, 0, 1, 0, 0, 0, "000001"), (1, 0, 0, 1, 0, 1, 0, 0, 0, "123"),
            (-1, 1, 2, -1, 3, -1, 4, 5, 6, "5"), (1, 0, 0, 1, 0, -1, 0, 0, 0, "5"), (1, 9999, 11, 1, 0, 1, 0, 0, 0, ""),

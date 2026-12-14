@@ -49,7 +49,10 @@ class FakeExecutor:
             return str(value), str(value)
         if n == "INTERVAL":
             good = interval_text(value)
-            return json.dumps(interval_text(value, pad="interval" not in self.bugs)), good
+            sent = value
+            if "interval" in self.bugs and value[5] < 0 and value[6] == 0:
+                sent = value[:5] + (1,) + value[6:]           # minus sign dropped when the hours are zero
+            return json.dumps(interval_text(sent, pad="interval_trim" not in self.bugs)), good
         if n == "STRUCT":
             wire = json.dumps(list(value) if "struct" in self.bugs else struct_obj(value), ensure_ascii=False)
             return wire, json.dumps(struct_obj(value), ensure_ascii=False)
@@ -96,13 +99,17 @@ def main():
     found = fails(out)
     assert out["total"]["error"] == 0, out["total"]
 
-    f = found[("INTERVAL", "fraction digits differ from the database's canonical text")]
-    assert f["sql"] == "SELECT INTERVAL '0-0 0 0:0:0.5' YEAR TO SECOND AS v" or "0:0:0." in f["sql"], f["sql"]
+    f = found[("INTERVAL", "interval changed (a minus sign was lost)")]
+    assert "-0:" in f["sql"], f["sql"]
     f = found[("STRUCT", "field names lost (object came back as a bare array)")]
     assert f["sql"] == "SELECT STRUCT(0 AS a, '' AS b, FALSE AS c) AS v", f["sql"]
     f = found[("ARRAY<INT64>", "array came back as null")]
     assert f["sql"] == "SELECT ARRAY<INT64>[] AS v", f["sql"]
     assert any(t == "NUMERIC" for t, _ in found), found.keys()
+    trimmed = run({"interval_trim"})             # same interval, fewer fraction digits: a note, not a failure
+    assert trimmed["total"]["fail"] == 0, trimmed["total"]
+    assert any(f["reason"] == "same interval, fraction digits padded or trimmed"
+               for t in trimmed["types"] for f in t["findings"]), "trimmed fraction was not noted"
     for (t, reason), f in found.items():
         print(f"found  {t:14} x{f['count']:<3} {reason}\n       smallest: {f['sql']}\n       got {f['got']}   database says {f['database_says']}")
     print(generate.findings_markdown(out)[:400])

@@ -15,7 +15,7 @@ from rules import parse_wire  # noqa: E402
 W = parse_wire
 
 CASES = [
-    (my.integer, W("18446744073709551615"), "18446744073709551615", 2**64 - 1, "note", "JavaScript"),
+    (my.integer, W("18446744073709551615"), "18446744073709551615", 2**64 - 1, "note", "RFC 8259"),
     (my.integer, "MTg0NDY3NDQwNzM3MDk1NTE2MTU=", "18446744073709551615", 2**64 - 1, "fail", "base64 of its digits"),
     (my.integer, W("42"), "42", 42, "pass", ""),
     (my.binary, "AP8=", "AP8=", b"\x00\xff", "pass", ""),

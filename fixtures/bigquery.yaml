@@ -18,7 +18,7 @@
   expected: "9007199254740993"
   notes:
     - regex: "9007199254740993"
-      why: exact on the wire as a number, but JavaScript clients round it
+      why: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
 - id: float64
   type: FLOAT64
@@ -47,11 +47,19 @@
   type: NUMERIC
   sql: "NUMERIC '12345678901234567890123456789.123456789'"
   expected: "12345678901234567890123456789.123456789"
+  notes:
+    - regex: "12345678901234567890123456789\\.1234567890*"
+      as: number
+      why: exact on the wire as a number, but longer than a double holds, so most JSON parsers round it
 
 - id: bignumeric
   type: BIGNUMERIC
   sql: "BIGNUMERIC '1234567890123456789012345678901234567.12345678901234567890123456789012345678'"
   expected: "1234567890123456789012345678901234567.12345678901234567890123456789012345678"
+  notes:
+    - regex: "1234567890123456789012345678901234567\\.123456789012345678901234567890123456780*"
+      as: number
+      why: exact on the wire as a number, but longer than a double holds, so most JSON parsers round it
 
 - id: bool
   type: BOOL
@@ -182,7 +190,7 @@
   expected: "-9223372036854775808"
   notes:
     - regex: "-9223372036854775808"
-      why: exact on the wire as a number, but JavaScript clients round it
+      why: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
 - id: int64_max_safe
   type: INT64 at 2^53 - 1
