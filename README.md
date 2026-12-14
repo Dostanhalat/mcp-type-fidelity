@@ -1,44 +1,154 @@
-# MCP database type report
+# mcp-type-fidelity
 
-Does an MCP database server hand an AI agent the same value the database holds?
+Does an MCP database server hand an agent the same value the database holds?
 
-This harness sends one value of every data type through a server's SQL tool, over MCP, and checks what comes back. Each type gets one of three marks:
+An agent that reads a database through MCP only sees the JSON the server sends back. If the server turns a time of day into `{"Microseconds": 45296123456}`, rounds a 19 digit number or drops the minus sign of an interval, the agent gets a wrong answer and nothing tells it so. This tool finds those cases. It sends thousands of values of every type through a server's SQL tool and checks each one against the database's own answer.
 
-- **pass**: nothing lost and the shape is what a client expects
-- **fail**: information lost, wrong JSON type or an internal struct leaking
-- **note**: nothing lost but awkward or inconsistent
+![test](https://github.com/Dostanhalat/mcp-type-fidelity/actions/workflows/test.yml/badge.svg)
 
 ## Results
 
-<!-- report:start -->
-_No results yet._
-<!-- report:end -->
+<!-- results:start -->
+Run on 2026-12-14, 40 random values per type plus edge cases, seed 1.
+
+| Server | Check | Pass | Note | Fail | Error |
+|---|---|---|---|---|---|
+| toolbox-bigquery | fixtures | 54 | 8 | 2 | 0 |
+| toolbox-bigquery | literal | 762 | 152 | 62 | 0 |
+| toolbox-bigquery | table | 761 | 153 | 62 | 0 |
+| toolbox-postgres | fixtures | 26 | 8 | 11 | 2 |
+| toolbox-postgres | literal | 900 | 273 | 346 | 6 |
+| toolbox-postgres | table | 900 | 273 | 346 | 6 |
+| toolbox-sqlite | fixtures | 15 | 2 | 4 | 1 |
+| toolbox-sqlite | literal | 545 | 18 | 29 | 2 |
+| toolbox-sqlite | table | 402 | 161 | 29 | 2 |
+| toolbox-mysql | fixtures | 13 | 4 | 3 | 0 |
+| toolbox-mysql | literal | 367 | 126 | 151 | 0 |
+| toolbox-mysql | table | 587 | 126 | 288 | 0 |
+| reference-sqlite | fixtures | 19 | 3 | 0 | 0 |
+| reference-sqlite | literal | 527 | 67 | 0 | 0 |
+| reference-sqlite | table | 526 | 68 | 0 | 0 |
+
+**MCP Toolbox (BigQuery)**:
+- **INTERVAL**: interval in an unreadable form (8); interval changed (a minus sign was lost) (9). Tracked: [mcp-toolbox#4817](https://github.com/googleapis/mcp-toolbox/pull/4817), [google-cloud-go#21160](https://github.com/googleapis/google-cloud-go/pull/21160)
+- **RANGE&lt;DATE>**: internal struct leaked instead of the canonical text (45). Tracked: [mcp-toolbox#4812](https://github.com/googleapis/mcp-toolbox/pull/4812)
+
+**MCP Toolbox (Postgres)**:
+- **DATE**: infinity date came back as a number (2). Tracked: no issue yet
+- **TIME**: internal struct leaked instead of the time text (48). Tracked: [mcp-toolbox#4625](https://github.com/googleapis/mcp-toolbox/issues/4625)
+- **TIMESTAMP**: infinity timestamp came back as a number (2). Tracked: no issue yet
+- **TIMESTAMPTZ**: moment moved by seconds (the local offset has seconds, which hh:mm cannot show) (7); infinity timestamp came back as a number (2). Tracked: no issue yet
+- **INTERVAL**: internal struct leaked instead of the interval text (54). Tracked: [mcp-toolbox#4615](https://github.com/googleapis/mcp-toolbox/issues/4615)
+- **JSON**: JSON document changed (3). Tracked: no issue yet
+- **JSONB**: JSON document changed (3). Tracked: no issue yet
+- **INTEGER[][]**: differs from the database's own JSON (44). Tracked: no issue yet
+- **INT4RANGE**: internal struct leaked instead of the canonical text (47). Tracked: [mcp-toolbox#4715](https://github.com/googleapis/mcp-toolbox/issues/4715)
+- **DATERANGE**: internal struct leaked instead of the canonical text (45). Tracked: [mcp-toolbox#4715](https://github.com/googleapis/mcp-toolbox/issues/4715)
+- **MACADDR**: MAC address came back as base64 bytes (43). Tracked: [mcp-toolbox#4637](https://github.com/googleapis/mcp-toolbox/issues/4637)
+- **BIT VARYING**: internal struct leaked instead of the canonical text (1). Tracked: [mcp-toolbox#4738](https://github.com/googleapis/mcp-toolbox/issues/4738)
+
+**MCP Toolbox (SQLite)**:
+- **TEXT**: text that reads as JSON came back as null instead of a string (1); text that reads as JSON came back as a boolean instead of a string (2); text that reads as JSON came back as a number instead of a string (6); string changed (1); text that reads as JSON came back as an object instead of a string (2); text that reads as JSON came back as an array instead of a string (2). Tracked: [mcp-toolbox#4583](https://github.com/googleapis/mcp-toolbox/issues/4583)
+- **VARCHAR(50)**: text that reads as JSON came back as null instead of a string (1); text that reads as JSON came back as a boolean instead of a string (2); text that reads as JSON came back as a number instead of a string (7); string changed (1); text that reads as JSON came back as an object instead of a string (2); text that reads as JSON came back as an array instead of a string (2). Tracked: [mcp-toolbox#4583](https://github.com/googleapis/mcp-toolbox/issues/4583)
+
+**MCP Toolbox (MySQL)**:
+- **BIGINT UNSIGNED**: number came back as base64 of its digits (25). Tracked: no issue yet
+- **FLOAT**: float changed (does not read back to the same 32-bit float) (35). Tracked: no issue yet
+- **VARBINARY**: bytes sent as text instead of base64 (13); bytes sent as text (bytes that aren't UTF-8 replaced, data lost) (37). Tracked: no issue yet
+- **BLOB**: bytes sent as text instead of base64 (7); bytes sent as text (bytes that aren't UTF-8 replaced, data lost) (40). Tracked: no issue yet
+- **JSON**: JSON document changed (2). Tracked: [mcp-toolbox#4736](https://github.com/googleapis/mcp-toolbox/pull/4736)
+- **BIT(16)**: BIT came back as raw bytes (31); BIT changed (14). Tracked: no issue yet
+- **TIMESTAMP**: timestamp moved by a whole number of hours (session time zone read as UTC) (44). Tracked: no issue yet
+- **POINT**: geometry came back as raw bytes (43). Tracked: no issue yet
+- **BIGINT UNSIGNED maximum**: differs from the expected value (1). Tracked: no issue yet
+
+**Reference server (SQLite, faithful)**: no failures.
+<!-- results:end -->
+
+Every row has three checks:
+
+- **fixtures**: one hand-picked value per type, with the expected JSON written down (`fixtures/<database>.yaml`)
+- **literal**: generated values typed into the query as SQL literals
+- **table**: the same generated values stored in a real table column and read back, which is how an agent usually meets them
+
+**Reference server** is a small MCP server over SQLite in `dev/sqlite_server.py` that converts nothing it can't convert faithfully. It runs in CI on every push and has to come back with 0 fail and 0 error. A failure there would be a bug in this tool, not in a server.
+
+## How it works
+
+Every generated test query returns the same value twice in one row:
+
+```sql
+SELECT v, CAST(v AS STRING) AS j FROM (SELECT INTERVAL '0-0 0 -0:0:0.5' YEAR TO SECOND AS v)
+```
+
+Column `v` goes through the server's normal conversion to JSON. Column `j` is the database's own text for the same value. A compare function for each type checks that `v` still holds what `j` holds. **The database is the judge**, so no expected output is written down for generated values.
+
+- **Values**: for each type, a fixed set of edge cases (zero, limits, NaN, infinity, the first integer above 2^53, empty arrays, NULL) plus 40 random ones from a seed
+- **Shrinking**: every failure is cut down to the smallest value that still fails the same way, and equal failures are grouped. 40 failing values become one finding with a one-line repro
+- **Batching**: values are sent 20 to a query, and a batch that errors is split in half until the bad value is found
+- **Marks**: pass, note, fail or error. [RULES.md](RULES.md) says exactly what each mark means for every kind of type and why. `tests/test_rules.py` runs at least one example for every rule
+
+Databases covered: BigQuery, PostgreSQL, MySQL and SQLite, 83 generated types in all.
 
 ## Run it
 
 ```
 pip install -r requirements.txt
-python -m harness.run --server toolbox-bigquery
-python -m harness.report
+cp servers.example.yaml servers.yaml
+python -m harness.all --server reference-sqlite
 ```
 
-`servers.yaml` says how to start each server. `fixtures/<database>.yaml` lists the types, the SQL for each and the expected output. [RULES.md](RULES.md) says what counts as correct for each kind of type and why. `rules.py` and `harness/compare*.py` hold the code for it.
+The reference server needs nothing else. For a real server, edit its entry in `servers.yaml` (database host, user, project) and run it by name, or run every server with `--all`. Output goes to `results/`: a summary table, a findings file per server with one repro per failure, and the raw JSON.
 
-## Generated tests (v1)
+| Command | What it runs |
+|---|---|
+| `python -m harness.all --server NAME` | fixtures, literal and table for one or more servers |
+| `python -m harness.all --all --readme` | every server, and the results above |
+| `python -m harness.run --server NAME` | fixtures only |
+| `python -m harness.generate --server NAME --only INTERVAL --n 200` | generated tests for chosen types |
+| `python -m dev.pg_direct` (also `mysql_direct`, `sqlite_direct`) | the same queries straight against the database with no MCP server, to prove every query and judge works |
 
-The table above checks one hand-picked value per type. The generated tests check hundreds, and the database itself is the judge:
+## Add your server
 
-```
-python -m harness.generate --server toolbox-bigquery            # 40 random values per type plus edge cases
-python -m harness.generate --server toolbox-bigquery --only INTERVAL TIME --n 200
-python -m harness.generate --server toolbox-bigquery --dry-run  # print sample queries, run nothing
-python -m tests.test_generate                                    # offline self-test, no database
-```
+1. Add an entry to `servers.yaml`. The harness starts the server itself over stdio, so nothing has to be running first:
 
-Every value is sent twice in one query: `v` goes through the server's normal conversion and `j` is the database's own text for the same value (`CAST AS STRING`, `TO_JSON_STRING`). A compare function per type (`harness/compare.py`) checks that `v` still holds what `j` holds. Failures are shrunk to the smallest value that still fails the same way and grouped, so 40 failing values become one finding with a one-line repro. This is property-based testing with the database as the oracle.
+   ```yaml
+   my-server:
+     label: My MCP server (Postgres)
+     fixtures: postgres      # which file in fixtures/
+     generators: postgres    # which file in generators/
+     command: my-mcp-server
+     args: ["--stdio"]
+     env:
+       DATABASE_URL: postgres://user:pass@127.0.0.1:5432/postgres
+     sql_tool: execute_sql   # the tool that runs a SQL statement
+     sql_arg: sql            # the name of its SQL argument
+   ```
 
-`generators/<database>.py` holds the value generators. Output goes to `results/<date>-<server>-generated.json` and `-findings.md`.
+2. Run `python -m harness.all --server my-server`.
 
-## Add a server
+A server on one of the four databases needs nothing else. A new database needs a fixtures file and a generators file, and the existing ones show the shape. If your server's tool returns rows in a shape the harness doesn't read, please open an issue.
 
-Add an entry to `servers.yaml` with the command that starts it, the name of its SQL tool and which fixtures file to use. If the database is new, add `fixtures/<database>.yaml`.
+## For MCP Toolbox
+
+[proposal/toolbox](proposal/toolbox) shows the same idea as a Go test suite in the Toolbox's own test layout: a shared `RunTypeFidelityTest`, the rules in Go and a 44 case Postgres table. Known failures link to their issues and skip themselves until a fix lands. It is a sketch for discussion, not a pull request.
+
+## What it has found so far
+
+Fixes from these runs that are merged into [googleapis/mcp-toolbox](https://github.com/googleapis/mcp-toolbox):
+
+- [#4628](https://github.com/googleapis/mcp-toolbox/pull/4628): BigQuery STRUCT values lost their field names
+- [#4630](https://github.com/googleapis/mcp-toolbox/pull/4630): BigQuery INTERVAL came back as a Go struct
+- [#4699](https://github.com/googleapis/mcp-toolbox/pull/4699): BigQuery NaN and Infinity broke the row
+
+In review: [mcp-toolbox#4812](https://github.com/googleapis/mcp-toolbox/pull/4812) (BigQuery RANGE), [mcp-toolbox#4817](https://github.com/googleapis/mcp-toolbox/pull/4817) (INTERVAL fraction digits) and [google-cloud-go#21160](https://github.com/googleapis/google-cloud-go/pull/21160) (INTERVAL losing its minus sign when the hours are zero). Every failure in the results lists the issue that tracks it, from [known.yaml](known.yaml).
+
+## Limits
+
+- It checks single values. Column names, row order, row limits, error messages and schema tools are out of scope.
+- A server is tested through its SQL tool only. Tools with fixed statements and parameters are not tested.
+- The generated values are random but seeded, so a run is repeatable. A different seed finds different edge cases.
+
+## License
+
+Apache 2.0, see [LICENSE](LICENSE).

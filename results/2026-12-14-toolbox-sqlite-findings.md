@@ -4,7 +4,7 @@
 
 | Type | Values | Pass | Note | Fail | Error |
 |---|---|---|---|---|---|
-| INTEGER | 51 | 34 | 17 | 0 | 0 |
+| INTEGER | 51 | 33 | 18 | 0 | 0 |
 | REAL | 53 | 51 | 0 | 0 | 2 |
 | TEXT | 71 | 57 | 0 | 14 | 0 |
 | BLOB | 51 | 51 | 0 | 0 | 0 |
@@ -141,16 +141,16 @@ SELECT '[1, 2]' AS v
 
 ## Notes
 
-### INTEGER: exact on the wire as a number, but JavaScript clients round it
+### INTEGER: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
-17 value(s). Example:
+18 value(s). Example:
 
 ```sql
-SELECT CAST('9007199254740993' AS INTEGER) AS v
+SELECT CAST('9007199254740992' AS INTEGER) AS v
 ```
 
-- server returned: `9007199254740993`
-- database's own text: `~9007199254740993`
+- server returned: `9007199254740992`
+- database's own text: `~9007199254740992`
 
 ## Errors (check the harness first)
 

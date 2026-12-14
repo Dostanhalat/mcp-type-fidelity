@@ -1,0 +1,157 @@
+{
+  "server": "reference-sqlite",
+  "label": "Reference server (SQLite, faithful)",
+  "date": "2026-12-14",
+  "seed": 1,
+  "queries": 35,
+  "total": {
+    "pass": 527,
+    "note": 67,
+    "fail": 0,
+    "error": 0,
+    "values": 594
+  },
+  "types": [
+    {
+      "type": "INTEGER",
+      "values": 51,
+      "counts": {
+        "pass": 33,
+        "note": 18,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "INTEGER",
+          "outcome": "note",
+          "reason": "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)",
+          "count": 18,
+          "sql": "SELECT CAST('9007199254740992' AS INTEGER) AS v",
+          "got": "9007199254740992",
+          "database_says": "~9007199254740992"
+        }
+      ]
+    },
+    {
+      "type": "REAL",
+      "values": 53,
+      "counts": {
+        "pass": 53,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "TEXT",
+      "values": 71,
+      "counts": {
+        "pass": 71,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "BLOB",
+      "values": 51,
+      "counts": {
+        "pass": 51,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "JSON",
+      "values": 50,
+      "counts": {
+        "pass": 1,
+        "note": 49,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "JSON",
+          "outcome": "note",
+          "reason": "JSON sent as an escaped string (needs a second parse)",
+          "count": 49,
+          "sql": "SELECT json('{}') AS v",
+          "got": "\"{}\"",
+          "database_says": "~{}"
+        }
+      ]
+    },
+    {
+      "type": "BOOLEAN",
+      "values": 43,
+      "counts": {
+        "pass": 43,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "DATE",
+      "values": 50,
+      "counts": {
+        "pass": 50,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "DATETIME",
+      "values": 53,
+      "counts": {
+        "pass": 53,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "TIMESTAMP",
+      "values": 53,
+      "counts": {
+        "pass": 53,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "DECIMAL(10,2)",
+      "values": 48,
+      "counts": {
+        "pass": 48,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "VARCHAR(50)",
+      "values": 71,
+      "counts": {
+        "pass": 71,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    }
+  ]
+}

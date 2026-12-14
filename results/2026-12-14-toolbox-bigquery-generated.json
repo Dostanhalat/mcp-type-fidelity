@@ -3,30 +3,181 @@
   "label": "MCP Toolbox (BigQuery)",
   "date": "2026-12-14",
   "seed": 1,
-  "queries": 9,
+  "queries": 79,
   "total": {
-    "pass": 53,
-    "note": 0,
-    "fail": 65,
+    "pass": 762,
+    "note": 152,
+    "fail": 62,
     "error": 0,
-    "values": 118
+    "values": 976
   },
   "types": [
     {
-      "type": "INTERVAL",
-      "values": 118,
+      "type": "INT64",
+      "values": 51,
       "counts": {
-        "pass": 53,
+        "pass": 33,
+        "note": 18,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "INT64",
+          "outcome": "note",
+          "reason": "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)",
+          "count": 18,
+          "sql": "SELECT 9007199254740992 AS v",
+          "got": "9007199254740992",
+          "database_says": "9007199254740992"
+        }
+      ]
+    },
+    {
+      "type": "FLOAT64",
+      "values": 55,
+      "counts": {
+        "pass": 55,
         "note": 0,
-        "fail": 65,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "NUMERIC",
+      "values": 52,
+      "counts": {
+        "pass": 52,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "BIGNUMERIC",
+      "values": 47,
+      "counts": {
+        "pass": 47,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "BOOL",
+      "values": 43,
+      "counts": {
+        "pass": 43,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "STRING",
+      "values": 68,
+      "counts": {
+        "pass": 68,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "BYTES",
+      "values": 49,
+      "counts": {
+        "pass": 49,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "DATE",
+      "values": 48,
+      "counts": {
+        "pass": 48,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "TIME",
+      "values": 48,
+      "counts": {
+        "pass": 15,
+        "note": 33,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "TIME",
+          "outcome": "note",
+          "reason": "fraction padded or trimmed",
+          "count": 33,
+          "sql": "SELECT TIME '23:59:59.999999' AS v",
+          "got": "\"23:59:59.999999000\"",
+          "database_says": "23:59:59.999999"
+        }
+      ]
+    },
+    {
+      "type": "DATETIME",
+      "values": 47,
+      "counts": {
+        "pass": 11,
+        "note": 36,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "DATETIME",
+          "outcome": "note",
+          "reason": "space separator or padded fraction",
+          "count": 36,
+          "sql": "SELECT DATETIME '9999-12-31 23:59:59.999999' AS v",
+          "got": "\"9999-12-31T23:59:59.999999000\"",
+          "database_says": "9999-12-31 23:59:59.999999"
+        }
+      ]
+    },
+    {
+      "type": "TIMESTAMP",
+      "values": 47,
+      "counts": {
+        "pass": 47,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "INTERVAL",
+      "values": 58,
+      "counts": {
+        "pass": 26,
+        "note": 15,
+        "fail": 17,
         "error": 0
       },
       "findings": [
         {
           "type": "INTERVAL",
-          "outcome": "fail",
-          "reason": "fraction digits differ from the database's canonical text",
-          "count": 38,
+          "outcome": "note",
+          "reason": "same interval, fraction digits padded or trimmed",
+          "count": 15,
           "sql": "SELECT INTERVAL '0-0 0 0:0:0.5' YEAR TO SECOND AS v",
           "got": "\"0-0 0 0:0:0.5\"",
           "database_says": "0-0 0 0:0:0.500"
@@ -34,13 +185,130 @@
         {
           "type": "INTERVAL",
           "outcome": "fail",
-          "reason": "text differs from the database's canonical text",
-          "count": 27,
+          "reason": "interval in an unreadable form",
+          "count": 8,
+          "sql": "SELECT INTERVAL '0-0 0 -4:5:6.5' YEAR TO SECOND AS v",
+          "got": "\"0-0 0 -4:5:6.-5\"",
+          "database_says": "0-0 0 -4:5:6.500"
+        },
+        {
+          "type": "INTERVAL",
+          "outcome": "fail",
+          "reason": "interval changed (a minus sign was lost)",
+          "count": 9,
           "sql": "SELECT INTERVAL '0-0 0 -0:0:0.5' YEAR TO SECOND AS v",
           "got": "\"0-0 0 0:0:0.5\"",
           "database_says": "0-0 0 -0:0:0.500"
         }
       ]
+    },
+    {
+      "type": "RANGE<DATE>",
+      "values": 46,
+      "counts": {
+        "pass": 1,
+        "note": 0,
+        "fail": 45,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "RANGE<DATE>",
+          "outcome": "fail",
+          "reason": "internal struct leaked instead of the canonical text",
+          "count": 45,
+          "sql": "SELECT RANGE<DATE> '[2000-01-01, 2000-01-02)' AS v",
+          "got": "{\"start\": \"2000-01-01\", \"end\": \"2000-01-02\"}",
+          "database_says": "[2000-01-01, 2000-01-02)"
+        }
+      ]
+    },
+    {
+      "type": "ARRAY<INT64>",
+      "values": 44,
+      "counts": {
+        "pass": 44,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "ARRAY<STRING>",
+      "values": 45,
+      "counts": {
+        "pass": 45,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "STRUCT",
+      "values": 44,
+      "counts": {
+        "pass": 44,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "ARRAY<STRUCT>",
+      "values": 43,
+      "counts": {
+        "pass": 43,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "STRUCT in STRUCT",
+      "values": 43,
+      "counts": {
+        "pass": 43,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
+    },
+    {
+      "type": "JSON",
+      "values": 51,
+      "counts": {
+        "pass": 1,
+        "note": 50,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": [
+        {
+          "type": "JSON",
+          "outcome": "note",
+          "reason": "JSON sent as an escaped string (needs a second parse)",
+          "count": 50,
+          "sql": "SELECT PARSE_JSON('{}') AS v",
+          "got": "\"{}\"",
+          "database_says": "{}"
+        }
+      ]
+    },
+    {
+      "type": "GEOGRAPHY",
+      "values": 47,
+      "counts": {
+        "pass": 47,
+        "note": 0,
+        "fail": 0,
+        "error": 0
+      },
+      "findings": []
     }
   ]
 }

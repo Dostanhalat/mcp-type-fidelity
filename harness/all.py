@@ -3,6 +3,8 @@
     python -m harness.all --server toolbox-postgres
     python -m harness.all --server toolbox-postgres toolbox-mysql
     python -m harness.all --all
+    python -m harness.all --all --readme        also writes the results into README.md
+    python -m harness.all --server reference-sqlite --strict   exit 1 on any fail or error (CI)
 
 For each server: the hand-picked fixtures, the generated tests with values typed into the
 query, and the generated tests with values read back from table columns. Table mode is
@@ -78,6 +80,63 @@ async def check_server(name: str, n: int, seed: int, batch: int) -> list[tuple[s
     return rows
 
 
+def short_link(url: str) -> str:
+    """https://github.com/googleapis/mcp-toolbox/pull/4812 -> mcp-toolbox#4812"""
+    parts = url.rstrip("/").split("/")
+    return f"[{parts[-3]}#{parts[-1]}]({url})" if len(parts) >= 5 else url
+
+
+def failing_types(name: str) -> list[str]:
+    """One line per type that failed in any check, newest results of this server, with known links."""
+    server = run.load_server(name)
+    database = server.get("generators") or server.get("fixtures") or ""
+    known_file = ROOT / "known.yaml"
+    known = (yaml.safe_load(known_file.read_text(encoding="utf-8")) or {}).get(database, {}) if known_file.exists() else {}
+    today = datetime.date.today().isoformat()
+    reasons: dict[str, dict[str, int]] = {}
+    for suffix in ("-generated.json", "-table-generated.json"):
+        path = ROOT / "results" / f"{today}-{name}{suffix}"
+        if not path.exists():
+            continue
+        for t in json.loads(path.read_text(encoding="utf-8"))["types"]:
+            for f in t["findings"]:
+                if f["outcome"] == "fail":
+                    seen = reasons.setdefault(t["type"], {})
+                    seen[f["reason"]] = max(seen.get(f["reason"], 0), f["count"])
+    fixtures = ROOT / "results" / f"{today}-{name}.json"
+    if fixtures.exists():
+        for cell in json.loads(fixtures.read_text(encoding="utf-8"))["cells"]:
+            if cell["outcome"] == "fail" and cell["type"].split(" ")[0] not in reasons:
+                reasons.setdefault(cell["type"], {})[cell["reason"]] = 1
+    lines = []
+    for type_name, why in reasons.items():
+        links = known.get(type_name) or known.get(type_name.split(" ")[0]) or []
+        tracked = ", ".join(short_link(u) for u in links) if links else "no issue yet"
+        text = "; ".join(f"{r} ({n})" for r, n in why.items())
+        lines.append(f"- **{type_name.replace('<', '&lt;')}**: {text}. Tracked: {tracked}")
+    return lines
+
+
+def readme_section(results: dict[str, list]) -> str:
+    out = [f"Run on {datetime.date.today().isoformat()}, 40 random values per type plus edge cases, seed 1.", "",
+           summary(results), ""]
+    for name in results:
+        label = run.load_server(name).get("label", name)
+        lines = failing_types(name)
+        out += [f"**{label}**: no failures." if not lines else f"**{label}**:", *lines, ""]
+    return "\n".join(out).rstrip()
+
+
+def write_readme(section: str) -> None:
+    start, end = "<!-- results:start -->", "<!-- results:end -->"
+    readme = ROOT / "README.md"
+    text = readme.read_text(encoding="utf-8")
+    if start not in text or end not in text:
+        sys.exit("README.md has no results markers")
+    head, rest = text.split(start, 1)
+    readme.write_text(f"{head}{start}\n{section}\n{end}{rest.split(end, 1)[1]}", encoding="utf-8")
+
+
 def summary(results: dict[str, list]) -> str:
     lines = ["| Server | Check | Pass | Note | Fail | Error |", "|---|---|---|---|---|---|"]
     for name, rows in results.items():
@@ -100,6 +159,15 @@ async def main_async(args) -> None:
     out = ROOT / "results" / f"{datetime.date.today().isoformat()}-summary.md"
     out.write_text(f"# Type fidelity summary\n\n{table}\n", encoding="utf-8")
     print("\n" + table + f"\n\nSaved {out.relative_to(ROOT)}")
+    if args.readme:
+        write_readme(readme_section(results))
+        print("Wrote the results into README.md")
+    if args.strict:
+        bad = [f"{name} {check}" for name, rows in results.items() for check, counts in rows
+               if isinstance(counts, str) and not counts.startswith("skipped")
+               or isinstance(counts, dict) and (counts["fail"] or counts["error"])]
+        if bad:
+            sys.exit("Fail or error in: " + ", ".join(bad))
 
 
 def main() -> None:
@@ -109,6 +177,8 @@ def main() -> None:
     parser.add_argument("--n", type=int, default=40, help="random values per type (default 40)")
     parser.add_argument("--seed", type=int, default=1, help="same seed, same values (default 1)")
     parser.add_argument("--batch", type=int, default=20, help="values per query (default 20)")
+    parser.add_argument("--readme", action="store_true", help="write the results into README.md")
+    parser.add_argument("--strict", action="store_true", help="exit 1 on any fail or error")
     asyncio.run(main_async(parser.parse_args()))
 
 

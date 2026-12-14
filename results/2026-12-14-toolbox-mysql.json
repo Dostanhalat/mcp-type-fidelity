@@ -26,7 +26,7 @@
       "expected": "\"9007199254740993\"",
       "known": "",
       "outcome": "note",
-      "reason": "exact on the wire as a number, but JavaScript clients round it",
+      "reason": "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)",
       "got": "9007199254740993"
     },
     {

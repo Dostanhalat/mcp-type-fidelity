@@ -5,8 +5,8 @@
   "seed": 1,
   "queries": 62,
   "total": {
-    "pass": 368,
-    "note": 125,
+    "pass": 367,
+    "note": 126,
     "fail": 151,
     "error": 0,
     "values": 644
@@ -16,8 +16,8 @@
       "type": "BIGINT",
       "values": 51,
       "counts": {
-        "pass": 34,
-        "note": 17,
+        "pass": 33,
+        "note": 18,
         "fail": 0,
         "error": 0
       },
@@ -25,11 +25,11 @@
         {
           "type": "BIGINT",
           "outcome": "note",
-          "reason": "exact on the wire as a number, but JavaScript clients round it",
-          "count": 17,
-          "sql": "SELECT CAST('9007199254740993' AS SIGNED) AS v",
-          "got": "9007199254740993",
-          "database_says": "9007199254740993"
+          "reason": "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)",
+          "count": 18,
+          "sql": "SELECT CAST('9007199254740992' AS SIGNED) AS v",
+          "got": "9007199254740992",
+          "database_says": "9007199254740992"
         }
       ]
     },
@@ -46,7 +46,7 @@
         {
           "type": "BIGINT UNSIGNED",
           "outcome": "note",
-          "reason": "exact on the wire as a number, but JavaScript clients round it",
+          "reason": "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)",
           "count": 19,
           "sql": "SELECT CAST('9007199254740993' AS UNSIGNED) AS v",
           "got": "9007199254740993",

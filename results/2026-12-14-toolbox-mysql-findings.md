@@ -4,7 +4,7 @@
 
 | Type | Values | Pass | Note | Fail | Error |
 |---|---|---|---|---|---|
-| BIGINT | 51 | 34 | 17 | 0 | 0 |
+| BIGINT | 51 | 33 | 18 | 0 | 0 |
 | BIGINT UNSIGNED | 47 | 3 | 19 | 25 | 0 |
 | DOUBLE | 50 | 50 | 0 | 0 | 0 |
 | FLOAT | 47 | 17 | 0 | 30 | 0 |
@@ -93,17 +93,17 @@ SELECT CAST(CONVERT(X'7b226e223a20393030373139393235343734303939337d' USING utf8
 
 ## Notes
 
-### BIGINT: exact on the wire as a number, but JavaScript clients round it
+### BIGINT: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
-17 value(s). Example:
+18 value(s). Example:
 
 ```sql
-SELECT CAST('9007199254740993' AS SIGNED) AS v
+SELECT CAST('9007199254740992' AS SIGNED) AS v
 ```
 
-- server returned: `9007199254740993`
-- database's own text: `9007199254740993`
-### BIGINT UNSIGNED: exact on the wire as a number, but JavaScript clients round it
+- server returned: `9007199254740992`
+- database's own text: `9007199254740992`
+### BIGINT UNSIGNED: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
 19 value(s). Example:
 

@@ -7,12 +7,15 @@
 # sql_tool:       the MCP tool that runs a SQL statement
 # sql_arg:        the name of that tool's SQL argument
 # fixtures:       which file in fixtures/ to run
+# generators:     which file in generators/ makes values for the generated tests
+# table_prefix:   a dataset for table mode, for databases that need one (BigQuery)
 
 toolbox-bigquery:
   table_prefix: type_fidelity.
   needs_table_prefix: true
   label: MCP Toolbox (BigQuery)
   fixtures: bigquery
+  generators: bigquery
   command: ~/toolbox-main/toolbox
   args: ["--prebuilt", "bigquery", "--stdio"]
   env:
@@ -27,17 +30,6 @@ fake:
   fixtures: bigquery
   command: python3
   args: ["dev/fake_server.py"]
-  sql_tool: execute_sql
-  sql_arg: sql
-
-toolbox-bigquery-dev:
-  label: MCP Toolbox dev build (BigQuery)
-  fixtures: bigquery
-  command: ~/mcp-toolbox/toolbox
-  args: ["--prebuilt", "bigquery", "--stdio"]
-  env:
-    BIGQUERY_PROJECT: your-gcp-project
-    BIGQUERY_MAXIMUM_BYTES_BILLED: "1000000000"
   sql_tool: execute_sql
   sql_arg: sql
 

@@ -4,7 +4,7 @@
 
 | Type | Values | Pass | Note | Fail | Error |
 |---|---|---|---|---|---|
-| BIGINT | 51 | 34 | 17 | 0 | 0 |
+| BIGINT | 51 | 33 | 18 | 0 | 0 |
 | BIGINT UNSIGNED | 47 | 3 | 19 | 25 | 0 |
 | TINYINT | 46 | 46 | 0 | 0 | 0 |
 | BOOLEAN | 43 | 43 | 0 | 0 | 0 |
@@ -169,19 +169,19 @@ DROP TABLE tf_repro;
 
 ## Notes
 
-### BIGINT: exact on the wire as a number, but JavaScript clients round it
+### BIGINT: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
-17 value(s). Example:
+18 value(s). Example:
 
 ```sql
-CREATE TABLE tf_repro AS SELECT 0 AS i, CAST('9007199254740993' AS SIGNED) AS v;
+CREATE TABLE tf_repro AS SELECT 0 AS i, CAST('9007199254740992' AS SIGNED) AS v;
 SELECT v FROM tf_repro;
 DROP TABLE tf_repro;
 ```
 
-- server returned: `9007199254740993`
-- database's own text: `9007199254740993`
-### BIGINT UNSIGNED: exact on the wire as a number, but JavaScript clients round it
+- server returned: `9007199254740992`
+- database's own text: `9007199254740992`
+### BIGINT UNSIGNED: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
 19 value(s). Example:
 

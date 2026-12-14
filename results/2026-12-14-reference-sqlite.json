@@ -1,0 +1,233 @@
+{
+  "server": "reference-sqlite",
+  "label": "Reference server (SQLite, faithful)",
+  "date": "2026-12-14",
+  "counts": {
+    "pass": 19,
+    "fail": 0,
+    "note": 3,
+    "error": 0
+  },
+  "cells": [
+    {
+      "id": "integer",
+      "type": "INTEGER",
+      "sql": "SELECT 42 AS v",
+      "expected": "42",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "42"
+    },
+    {
+      "id": "integer_max",
+      "type": "INTEGER maximum",
+      "sql": "SELECT 9223372036854775807 AS v",
+      "expected": "\"9223372036854775807\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)",
+      "got": "9223372036854775807"
+    },
+    {
+      "id": "real",
+      "type": "REAL",
+      "sql": "SELECT 1.5 AS v",
+      "expected": "1.5",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "1.5"
+    },
+    {
+      "id": "real_third",
+      "type": "REAL with 16 digits",
+      "sql": "SELECT 1.0 / 3 AS v",
+      "expected": "0.3333333333333333",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "0.3333333333333333"
+    },
+    {
+      "id": "real_infinity",
+      "type": "REAL Infinity",
+      "sql": "SELECT 9e999 AS v",
+      "expected": "\"Infinity\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"Infinity\""
+    },
+    {
+      "id": "text",
+      "type": "TEXT",
+      "sql": "SELECT 'héllo' AS v",
+      "expected": "\"héllo\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"héllo\""
+    },
+    {
+      "id": "text_empty",
+      "type": "TEXT (empty)",
+      "sql": "SELECT '' AS v",
+      "expected": "\"\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"\""
+    },
+    {
+      "id": "text_digits",
+      "type": "TEXT that reads as a number",
+      "sql": "SELECT '94105' AS v",
+      "expected": "\"94105\"",
+      "known": "https://github.com/googleapis/mcp-toolbox/issues/4583",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"94105\""
+    },
+    {
+      "id": "text_leading_zero",
+      "type": "TEXT with a leading zero",
+      "sql": "SELECT '007' AS v",
+      "expected": "\"007\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"007\""
+    },
+    {
+      "id": "text_true",
+      "type": "TEXT that reads as a boolean",
+      "sql": "SELECT 'true' AS v",
+      "expected": "\"true\"",
+      "known": "https://github.com/googleapis/mcp-toolbox/issues/4583",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"true\""
+    },
+    {
+      "id": "text_null",
+      "type": "TEXT that reads as null",
+      "sql": "SELECT 'null' AS v",
+      "expected": "\"null\"",
+      "known": "https://github.com/googleapis/mcp-toolbox/issues/4583",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"null\""
+    },
+    {
+      "id": "text_object",
+      "type": "TEXT that reads as a JSON object",
+      "sql": "SELECT '{\"a\": 1}' AS v",
+      "expected": "\"{\\\"a\\\": 1}\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"{\\\"a\\\": 1}\""
+    },
+    {
+      "id": "text_quoted",
+      "type": "TEXT with its own quotes",
+      "sql": "SELECT '\"hi\"' AS v",
+      "expected": "\"\\\"hi\\\"\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"\\\"hi\\\"\""
+    },
+    {
+      "id": "blob",
+      "type": "BLOB",
+      "sql": "SELECT x'00ff' AS v",
+      "expected": "\"AP8=\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"AP8=\""
+    },
+    {
+      "id": "blob_digits",
+      "type": "BLOB whose bytes read as a number",
+      "sql": "SELECT x'313233' AS v",
+      "expected": "\"MTIz\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"MTIz\""
+    },
+    {
+      "id": "json",
+      "type": "JSON from json()",
+      "sql": "SELECT json('{\"a\": 1}') AS v",
+      "expected": "{\"a\": 1}",
+      "known": "",
+      "outcome": "note",
+      "reason": "JSON came back as an escaped string, so the client parses twice",
+      "got": "\"{\\\"a\\\":1}\""
+    },
+    {
+      "id": "json_big_number",
+      "type": "JSON number above 2^53",
+      "sql": "SELECT json('{\"n\": 9007199254740993}') AS v",
+      "expected": "{\"n\": 9007199254740993}",
+      "known": "",
+      "outcome": "note",
+      "reason": "JSON came back as an escaped string, so the client parses twice",
+      "got": "\"{\\\"n\\\":9007199254740993}\""
+    },
+    {
+      "id": "date",
+      "type": "date text",
+      "sql": "SELECT date('2024-01-01') AS v",
+      "expected": "\"2024-01-01\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"2024-01-01\""
+    },
+    {
+      "id": "datetime",
+      "type": "datetime text",
+      "sql": "SELECT datetime('2024-01-01 12:34:56') AS v",
+      "expected": "\"2024-01-01 12:34:56\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"2024-01-01 12:34:56\""
+    },
+    {
+      "id": "boolean",
+      "type": "TRUE (stored as 1)",
+      "sql": "SELECT TRUE AS v",
+      "expected": "1",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "1"
+    },
+    {
+      "id": "null_integer",
+      "type": "NULL",
+      "sql": "SELECT NULL AS v",
+      "expected": "null",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "null"
+    },
+    {
+      "id": "null_cast_text",
+      "type": "NULL (TEXT)",
+      "sql": "SELECT CAST(NULL AS TEXT) AS v",
+      "expected": "null",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "null"
+    }
+  ]
+}

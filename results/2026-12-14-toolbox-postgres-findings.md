@@ -1,15 +1,15 @@
 # Generated tests: MCP Toolbox (Postgres)
 
-2026-12-14, seed 1, 1525 values across 31 types, 215 queries.
+2026-12-14, seed 1, 1525 values across 31 types, 213 queries.
 
 | Type | Values | Pass | Note | Fail | Error |
 |---|---|---|---|---|---|
 | SMALLINT | 46 | 46 | 0 | 0 | 0 |
 | INTEGER | 46 | 46 | 0 | 0 | 0 |
-| BIGINT | 51 | 37 | 14 | 0 | 0 |
+| BIGINT | 51 | 36 | 15 | 0 | 0 |
 | REAL | 53 | 50 | 0 | 0 | 3 |
 | DOUBLE PRECISION | 55 | 52 | 0 | 0 | 3 |
-| NUMERIC | 54 | 2 | 13 | 39 | 0 |
+| NUMERIC | 54 | 2 | 52 | 0 | 0 |
 | NUMERIC(10,2) | 47 | 1 | 46 | 0 | 0 |
 | BOOLEAN | 43 | 43 | 0 | 0 | 0 |
 | TEXT | 69 | 69 | 0 | 0 | 0 |
@@ -18,7 +18,7 @@
 | TIME | 49 | 1 | 0 | 48 | 0 |
 | TIMETZ | 44 | 44 | 0 | 0 | 0 |
 | TIMESTAMP | 49 | 1 | 46 | 2 | 0 |
-| TIMESTAMPTZ | 49 | 1 | 46 | 2 | 0 |
+| TIMESTAMPTZ | 49 | 1 | 39 | 9 | 0 |
 | INTERVAL | 55 | 1 | 0 | 54 | 0 |
 | UUID | 45 | 45 | 0 | 0 | 0 |
 | JSON | 56 | 53 | 0 | 3 | 0 |
@@ -38,16 +38,6 @@
 
 ## Failures
 
-### NUMERIC: sent as a JSON number where a string is needed to keep every digit
-
-39 value(s). Smallest example:
-
-```sql
-SELECT '123456789.1234567'::numeric AS v
-```
-
-- server returned: `123456789.1234567`
-- database's own text: `123456789.1234567`
 ### DATE: infinity date came back as a number
 
 2 value(s). Smallest example:
@@ -78,6 +68,16 @@ SELECT 'infinity'::timestamp AS v
 
 - server returned: `1`
 - database's own text: `infinity`
+### TIMESTAMPTZ: moment moved by seconds (the local offset has seconds, which hh:mm cannot show)
+
+7 value(s). Smallest example:
+
+```sql
+SELECT '0001-01-01 00:00:00+00'::timestamptz AS v
+```
+
+- server returned: `"0000-12-31T19:03:58-04:56"`
+- database's own text: `0001-01-01 00:00:00.000000+00`
 ### TIMESTAMPTZ: infinity timestamp came back as a number
 
 2 value(s). Smallest example:
@@ -171,9 +171,9 @@ SELECT B'0'::bit varying AS v
 
 ## Notes
 
-### BIGINT: exact on the wire as a number, but JavaScript clients round it
+### BIGINT: exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)
 
-14 value(s). Example:
+15 value(s). Example:
 
 ```sql
 SELECT '-9223372036854775808'::BIGINT AS v
@@ -191,6 +191,16 @@ SELECT '0'::numeric AS v
 
 - server returned: `0`
 - database's own text: `0`
+### NUMERIC: exact on the wire as a number, but longer than a double holds, so most JSON parsers round it
+
+39 value(s). Example:
+
+```sql
+SELECT '123456789.123456789'::numeric AS v
+```
+
+- server returned: `123456789.123456789`
+- database's own text: `123456789.123456789`
 ### NUMERIC(10,2): decimal sent as a JSON number (exact here, but not for long values)
 
 46 value(s). Example:
@@ -221,16 +231,16 @@ SELECT '0001-01-01 00:00:00'::timestamp AS v
 
 - server returned: `"0001-01-01T00:00:00Z"`
 - database's own text: `0001-01-01 00:00:00`
-### TIMESTAMPTZ: timestamp with a non-UTC offset (not compared)
+### TIMESTAMPTZ: same moment, shown with a non-UTC offset
 
-46 value(s). Example:
+39 value(s). Example:
 
 ```sql
-SELECT '0001-01-01 00:00:00+00'::timestamptz AS v
+SELECT '9999-12-31 23:59:59.999999+00'::timestamptz AS v
 ```
 
-- server returned: `"0000-12-31T19:03:58-04:56"`
-- database's own text: `0001-01-01 00:00:00.000000+00`
+- server returned: `"9999-12-31T18:59:59.999999-05:00"`
+- database's own text: `9999-12-31 23:59:59.999999+00`
 ### INET: host address came back with its full-length mask attached
 
 28 value(s). Example:

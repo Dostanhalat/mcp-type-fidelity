@@ -1,0 +1,47 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Offline tests
+        run: |
+          python -m tests.test_rules
+          python -m tests.test_generate
+          python -m tests.test_generate_pg
+          python -m tests.test_generate_sqlite
+          python -m tests.test_generate_mysql
+          python -m tests.test_table_mode
+      - name: Every check against the reference server (must be 0 fail, 0 error)
+        run: |
+          cp servers.example.yaml servers.yaml
+          python -m harness.all --server reference-sqlite --strict
+
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Toolbox sketch, comparison rules
+        run: |
+          mkdir -p /tmp/sketch && cd /tmp/sketch
+          cp "$GITHUB_WORKSPACE"/proposal/toolbox/tests/typefidelity_check*.go .
+          go mod init example.com/sketch
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...

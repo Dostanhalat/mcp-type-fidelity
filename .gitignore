@@ -4,3 +4,5 @@ __pycache__/
 *.zip
 servers.yaml
 POSTGRES-RUN.md
+results/*.txt
+results/*-fake*

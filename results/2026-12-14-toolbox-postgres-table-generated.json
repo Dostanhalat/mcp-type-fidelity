@@ -3,11 +3,11 @@
   "label": "MCP Toolbox (Postgres), values read from table columns",
   "date": "2026-12-14",
   "seed": 1,
-  "queries": 645,
+  "queries": 639,
   "total": {
-    "pass": 901,
-    "note": 240,
-    "fail": 378,
+    "pass": 900,
+    "note": 273,
+    "fail": 346,
     "error": 6,
     "values": 1525
   },
@@ -38,8 +38,8 @@
       "type": "BIGINT",
       "values": 51,
       "counts": {
-        "pass": 37,
-        "note": 14,
+        "pass": 36,
+        "note": 15,
         "fail": 0,
         "error": 0
       },
@@ -47,9 +47,9 @@
         {
           "type": "BIGINT",
           "outcome": "note",
-          "reason": "exact on the wire as a number, but JavaScript clients round it",
-          "count": 14,
-          "sql": "CREATE TABLE tf_repro AS SELECT '-9223372036854775808'::BIGINT AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "reason": "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)",
+          "count": 15,
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '-9223372036854775808'::BIGINT AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "-9223372036854775808",
           "database_says": "-9223372036854775808"
         }
@@ -70,7 +70,7 @@
           "outcome": "error",
           "reason": "Expecting value: line 1 column 1 (char 0)",
           "count": 3,
-          "sql": "CREATE TABLE tf_repro AS SELECT 'nan'::real AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, 'nan'::real AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "",
           "database_says": null
         }
@@ -91,7 +91,7 @@
           "outcome": "error",
           "reason": "Expecting value: line 1 column 1 (char 0)",
           "count": 3,
-          "sql": "CREATE TABLE tf_repro AS SELECT 'nan'::double precision AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, 'nan'::double precision AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "",
           "database_says": null
         }
@@ -102,8 +102,8 @@
       "values": 54,
       "counts": {
         "pass": 2,
-        "note": 13,
-        "fail": 39,
+        "note": 52,
+        "fail": 0,
         "error": 0
       },
       "findings": [
@@ -112,18 +112,18 @@
           "outcome": "note",
           "reason": "decimal sent as a JSON number (exact here, but not for long values)",
           "count": 13,
-          "sql": "CREATE TABLE tf_repro AS SELECT '0'::numeric AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '0'::numeric AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "0",
           "database_says": "0"
         },
         {
           "type": "NUMERIC",
-          "outcome": "fail",
-          "reason": "sent as a JSON number where a string is needed to keep every digit",
+          "outcome": "note",
+          "reason": "exact on the wire as a number, but longer than a double holds, so most JSON parsers round it",
           "count": 39,
-          "sql": "CREATE TABLE tf_repro AS SELECT '123456789.1234567'::numeric AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
-          "got": "123456789.1234567",
-          "database_says": "123456789.1234567"
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '123456789.123456789'::numeric AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "123456789.123456789",
+          "database_says": "123456789.123456789"
         }
       ]
     },
@@ -142,7 +142,7 @@
           "outcome": "note",
           "reason": "decimal sent as a JSON number (exact here, but not for long values)",
           "count": 46,
-          "sql": "CREATE TABLE tf_repro AS SELECT '0'::numeric(10,2) AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '0'::numeric(10,2) AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "0",
           "database_says": "0.00"
         }
@@ -196,7 +196,7 @@
           "outcome": "note",
           "reason": "date with a time part attached",
           "count": 47,
-          "sql": "CREATE TABLE tf_repro AS SELECT '0001-01-01'::date AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '0001-01-01'::date AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "\"0001-01-01T00:00:00Z\"",
           "database_says": "0001-01-01"
         },
@@ -205,7 +205,7 @@
           "outcome": "fail",
           "reason": "infinity date came back as a number",
           "count": 2,
-          "sql": "CREATE TABLE tf_repro AS SELECT 'infinity'::date AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, 'infinity'::date AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "1",
           "database_says": "infinity"
         }
@@ -226,7 +226,7 @@
           "outcome": "fail",
           "reason": "internal struct leaked instead of the time text",
           "count": 48,
-          "sql": "CREATE TABLE tf_repro AS SELECT '00:00:00'::time AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '00:00:00'::time AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "{\"Microseconds\": 0, \"Valid\": true}",
           "database_says": "00:00:00"
         }
@@ -258,7 +258,7 @@
           "outcome": "note",
           "reason": "zone-less timestamp came back marked as UTC (Z)",
           "count": 46,
-          "sql": "CREATE TABLE tf_repro AS SELECT '0001-01-01 00:00:00'::timestamp AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '0001-01-01 00:00:00'::timestamp AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "\"0001-01-01T00:00:00Z\"",
           "database_says": "0001-01-01 00:00:00"
         },
@@ -267,7 +267,7 @@
           "outcome": "fail",
           "reason": "infinity timestamp came back as a number",
           "count": 2,
-          "sql": "CREATE TABLE tf_repro AS SELECT 'infinity'::timestamp AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, 'infinity'::timestamp AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "1",
           "database_says": "infinity"
         }
@@ -278,26 +278,35 @@
       "values": 49,
       "counts": {
         "pass": 1,
-        "note": 46,
-        "fail": 2,
+        "note": 39,
+        "fail": 9,
         "error": 0
       },
       "findings": [
         {
           "type": "TIMESTAMPTZ",
-          "outcome": "note",
-          "reason": "timestamp with a non-UTC offset (not compared)",
-          "count": 46,
-          "sql": "CREATE TABLE tf_repro AS SELECT '0001-01-01 00:00:00+00'::timestamptz AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "outcome": "fail",
+          "reason": "moment moved by seconds (the local offset has seconds, which hh:mm cannot show)",
+          "count": 7,
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '0001-01-01 00:00:00+00'::timestamptz AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "\"0000-12-31T19:03:58-04:56\"",
           "database_says": "0001-01-01 00:00:00.000000+00"
+        },
+        {
+          "type": "TIMESTAMPTZ",
+          "outcome": "note",
+          "reason": "same moment, shown with a non-UTC offset",
+          "count": 39,
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '9999-12-31 23:59:59.999999+00'::timestamptz AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "got": "\"9999-12-31T18:59:59.999999-05:00\"",
+          "database_says": "9999-12-31 23:59:59.999999+00"
         },
         {
           "type": "TIMESTAMPTZ",
           "outcome": "fail",
           "reason": "infinity timestamp came back as a number",
           "count": 2,
-          "sql": "CREATE TABLE tf_repro AS SELECT 'infinity'::timestamptz AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, 'infinity'::timestamptz AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "1",
           "database_says": "infinity"
         }
@@ -318,7 +327,7 @@
           "outcome": "fail",
           "reason": "internal struct leaked instead of the interval text",
           "count": 54,
-          "sql": "CREATE TABLE tf_repro AS SELECT '0 years 1 mons 0 days 0:00:00'::interval AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '0 years 1 mons 0 days 0:00:00'::interval AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "{\"Microseconds\": 0, \"Days\": 0, \"Months\": 1, \"Valid\": true}",
           "database_says": "1 mon"
         }
@@ -350,7 +359,7 @@
           "outcome": "fail",
           "reason": "JSON document changed",
           "count": 3,
-          "sql": "CREATE TABLE tf_repro AS SELECT '{\"n\": 9007199254740993}'::json AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '{\"n\": 9007199254740993}'::json AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "{\"n\": 9007199254740992}",
           "database_says": "{\"n\": 9007199254740993}"
         }
@@ -371,7 +380,7 @@
           "outcome": "fail",
           "reason": "JSON document changed",
           "count": 3,
-          "sql": "CREATE TABLE tf_repro AS SELECT '{\"n\": 9007199254740993}'::jsonb AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '{\"n\": 9007199254740993}'::jsonb AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "{\"n\": 9007199254740992}",
           "database_says": "{\"n\": 9007199254740993}"
         }
@@ -436,7 +445,7 @@
           "outcome": "fail",
           "reason": "differs from the database's own JSON",
           "count": 44,
-          "sql": "CREATE TABLE tf_repro AS SELECT ARRAY[[0]]::integer[] AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, ARRAY[[0]]::integer[] AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "[0]",
           "database_says": "[[0]]"
         }
@@ -457,7 +466,7 @@
           "outcome": "fail",
           "reason": "internal struct leaked instead of the canonical text",
           "count": 47,
-          "sql": "CREATE TABLE tf_repro AS SELECT '[1,)'::int4range AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '[1,)'::int4range AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "{\"Lower\": 1, \"Upper\": null, \"LowerType\": 105, \"UpperType\": 85, \"Valid\": true}",
           "database_says": "[1,)"
         }
@@ -478,7 +487,7 @@
           "outcome": "fail",
           "reason": "internal struct leaked instead of the canonical text",
           "count": 45,
-          "sql": "CREATE TABLE tf_repro AS SELECT '[2000-01-01,2000-01-02)'::daterange AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '[2000-01-01,2000-01-02)'::daterange AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "{\"Lower\": \"2000-01-01T00:00:00Z\", \"Upper\": \"2000-01-02T00:00:00Z\", \"LowerType\": 105, \"UpperType\": 101, \"Valid\": true}",
           "database_says": "[2000-01-01,2000-01-02)"
         }
@@ -499,7 +508,7 @@
           "outcome": "note",
           "reason": "host address came back with its full-length mask attached",
           "count": 28,
-          "sql": "CREATE TABLE tf_repro AS SELECT '192.168.1.1'::inet AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '192.168.1.1'::inet AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "\"192.168.1.1/32\"",
           "database_says": "192.168.1.1"
         }
@@ -531,7 +540,7 @@
           "outcome": "fail",
           "reason": "MAC address came back as base64 bytes",
           "count": 43,
-          "sql": "CREATE TABLE tf_repro AS SELECT '01:02:03:04:05:06'::macaddr AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, '01:02:03:04:05:06'::macaddr AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "\"AQIDBAUG\"",
           "database_says": "01:02:03:04:05:06"
         }
@@ -552,7 +561,7 @@
           "outcome": "fail",
           "reason": "internal struct leaked instead of the canonical text",
           "count": 46,
-          "sql": "CREATE TABLE tf_repro AS SELECT B'0'::bit varying AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
+          "sql": "CREATE TABLE tf_repro AS SELECT 0 AS i, B'0'::bit varying AS v;\nSELECT v FROM tf_repro;\nDROP TABLE tf_repro;",
           "got": "{\"Bytes\": \"AA==\", \"Len\": 1, \"Valid\": true}",
           "database_says": "0"
         }

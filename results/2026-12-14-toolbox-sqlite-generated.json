@@ -5,8 +5,8 @@
   "seed": 1,
   "queries": 57,
   "total": {
-    "pass": 546,
-    "note": 17,
+    "pass": 545,
+    "note": 18,
     "fail": 29,
     "error": 2,
     "values": 594
@@ -16,8 +16,8 @@
       "type": "INTEGER",
       "values": 51,
       "counts": {
-        "pass": 34,
-        "note": 17,
+        "pass": 33,
+        "note": 18,
         "fail": 0,
         "error": 0
       },
@@ -25,11 +25,11 @@
         {
           "type": "INTEGER",
           "outcome": "note",
-          "reason": "exact on the wire as a number, but JavaScript clients round it",
-          "count": 17,
-          "sql": "SELECT CAST('9007199254740993' AS INTEGER) AS v",
-          "got": "9007199254740993",
-          "database_says": "~9007199254740993"
+          "reason": "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)",
+          "count": 18,
+          "sql": "SELECT CAST('9007199254740992' AS INTEGER) AS v",
+          "got": "9007199254740992",
+          "database_says": "~9007199254740992"
         }
       ]
     },

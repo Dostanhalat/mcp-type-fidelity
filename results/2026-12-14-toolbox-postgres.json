@@ -4,8 +4,8 @@
   "date": "2026-12-14",
   "counts": {
     "pass": 26,
-    "fail": 12,
-    "note": 7,
+    "fail": 11,
+    "note": 8,
     "error": 2
   },
   "cells": [
@@ -46,7 +46,7 @@
       "expected": "\"9007199254740993\"",
       "known": "",
       "outcome": "note",
-      "reason": "exact on the wire as a number, but JavaScript clients round it",
+      "reason": "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)",
       "got": "9007199254740993"
     },
     {
@@ -56,7 +56,7 @@
       "expected": "\"-9223372036854775808\"",
       "known": "",
       "outcome": "note",
-      "reason": "exact on the wire as a number, but JavaScript clients round it",
+      "reason": "exact on the wire as a number, but outside the range every JSON parser reads exactly (RFC 8259)",
       "got": "-9223372036854775808"
     },
     {
@@ -105,8 +105,8 @@
       "sql": "SELECT '12345678901234567890123456789.123456789'::numeric AS v",
       "expected": "\"12345678901234567890123456789.123456789\"",
       "known": "",
-      "outcome": "fail",
-      "reason": "sent as a JSON number where a string is needed to keep every digit",
+      "outcome": "note",
+      "reason": "exact on the wire as a number, but longer than a double holds, so most JSON parsers round it",
       "got": "12345678901234567890123456789.123456789"
     },
     {
@@ -196,7 +196,7 @@
       "expected": "\"infinity\"",
       "known": "",
       "outcome": "fail",
-      "reason": "sent as a JSON number where a string is needed to keep every digit",
+      "reason": "came back as a number instead of text",
       "got": "1"
     },
     {
@@ -236,7 +236,7 @@
       "expected": "\"2024-01-01T12:00:00Z\"",
       "known": "",
       "outcome": "note",
-      "reason": "shown in the session's time zone, not UTC (not compared)",
+      "reason": "shown in the server's local time zone, not UTC",
       "got": "\"2024-01-01T07:00:00-05:00\""
     },
     {
@@ -246,7 +246,7 @@
       "expected": "\"infinity\"",
       "known": "",
       "outcome": "fail",
-      "reason": "sent as a JSON number where a string is needed to keep every digit",
+      "reason": "came back as a number instead of text",
       "got": "1"
     },
     {
