@@ -1,0 +1,55 @@
+# Which MCP servers to test and how to start each one.
+# The harness launches the server itself over stdio, so nothing has to be
+# running beforehand.
+#
+# command / args: how to start the server
+# env:            extra environment variables (your shell's own are passed too)
+# sql_tool:       the MCP tool that runs a SQL statement
+# sql_arg:        the name of that tool's SQL argument
+# fixtures:       which file in fixtures/ to run
+
+toolbox-bigquery:
+  label: MCP Toolbox (BigQuery)
+  fixtures: bigquery
+  command: ~/toolbox-main/toolbox
+  args: ["--prebuilt", "bigquery", "--stdio"]
+  env:
+    BIGQUERY_PROJECT: your-gcp-project
+    BIGQUERY_MAXIMUM_BYTES_BILLED: "1000000000"
+  sql_tool: execute_sql
+  sql_arg: sql
+
+# Test only: canned answers, no database. See dev/fake_server.py
+fake:
+  label: Fake server (test)
+  fixtures: bigquery
+  command: python3
+  args: ["dev/fake_server.py"]
+  sql_tool: execute_sql
+  sql_arg: sql
+
+toolbox-bigquery-dev:
+  label: MCP Toolbox dev build (BigQuery)
+  fixtures: bigquery
+  command: ~/mcp-toolbox/toolbox
+  args: ["--prebuilt", "bigquery", "--stdio"]
+  env:
+    BIGQUERY_PROJECT: your-gcp-project
+    BIGQUERY_MAXIMUM_BYTES_BILLED: "1000000000"
+  sql_tool: execute_sql
+  sql_arg: sql
+
+toolbox-postgres:
+  label: MCP Toolbox (Postgres)
+  fixtures: postgres
+  generators: postgres
+  command: ~/toolbox-main/toolbox
+  args: ["--prebuilt", "postgres", "--stdio"]
+  env:
+    POSTGRES_HOST: 127.0.0.1
+    POSTGRES_PORT: "5432"
+    POSTGRES_DATABASE: postgres
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: devpass
+  sql_tool: execute_sql
+  sql_arg: sql

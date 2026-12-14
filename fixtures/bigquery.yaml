@@ -1,0 +1,401 @@
+# BigQuery type fixtures.
+# Each one: a SQL expression, and what a correct MCP server should hand the agent.
+# The harness runs:  SELECT <sql> AS v
+#
+# expected: the correct JSON value
+# notes:    lossless but awkward forms (reported as "note", not as a bug)
+# known:    an issue or PR that already covers this type
+#
+
+- id: int64
+  type: INT64
+  sql: "42"
+  expected: 42
+
+- id: int64_big
+  type: INT64 above 2^53
+  sql: "9007199254740993"
+  expected: "9007199254740993"
+  notes:
+    - regex: "9007199254740993"
+      why: exact on the wire as a number, but JavaScript clients round it
+
+- id: float64
+  type: FLOAT64
+  sql: "1.5"
+  expected: 1.5
+
+- id: float64_nan
+  type: FLOAT64 NaN
+  sql: "CAST('NaN' AS FLOAT64)"
+  expected: "NaN"
+  known: https://github.com/googleapis/mcp-toolbox/pull/4699
+
+- id: float64_inf
+  type: FLOAT64 Infinity
+  sql: "CAST('inf' AS FLOAT64)"
+  expected: "Infinity"
+  known: https://github.com/googleapis/mcp-toolbox/pull/4699
+
+- id: float64_neg_inf
+  type: FLOAT64 -Infinity
+  sql: "CAST('-inf' AS FLOAT64)"
+  expected: "-Infinity"
+  known: https://github.com/googleapis/mcp-toolbox/pull/4699
+
+- id: numeric
+  type: NUMERIC
+  sql: "NUMERIC '12345678901234567890123456789.123456789'"
+  expected: "12345678901234567890123456789.123456789"
+
+- id: bignumeric
+  type: BIGNUMERIC
+  sql: "BIGNUMERIC '1234567890123456789012345678901234567.12345678901234567890123456789012345678'"
+  expected: "1234567890123456789012345678901234567.12345678901234567890123456789012345678"
+
+- id: bool
+  type: BOOL
+  sql: "TRUE"
+  expected: true
+
+- id: string
+  type: STRING
+  sql: "'héllo'"
+  expected: "héllo"
+
+- id: bytes
+  type: BYTES
+  sql: "b'\\x00\\xff'"
+  expected: "AP8="
+
+- id: date
+  type: DATE
+  sql: "DATE '2024-01-01'"
+  expected: "2024-01-01"
+
+- id: time
+  type: TIME
+  sql: "TIME '12:34:56.123456'"
+  expected: "12:34:56.123456"
+  notes:
+    - regex: "12:34:56\\.123456000"
+      why: padded to 9 decimals
+
+- id: datetime
+  type: DATETIME
+  sql: "DATETIME '2024-01-01 12:34:56'"
+  expected: "2024-01-01T12:34:56"
+  notes:
+    - regex: "2024-01-01[T ]12:34:56(\\.0+)?"
+      why: same instant, different separator or zero padding
+
+- id: timestamp
+  type: TIMESTAMP
+  sql: "TIMESTAMP '2024-01-01 12:00:00+00'"
+  expected: "2024-01-01T12:00:00Z"
+  notes:
+    - regex: "2024-01-01[T ]12:00:00(\\.0+)?(Z|\\+00(:?00)?| UTC)"
+      why: same instant with an explicit zone, not RFC 3339 form
+
+- id: interval
+  type: INTERVAL
+  sql: "INTERVAL '1-2 3 4:5:6' YEAR TO SECOND"
+  expected: "1-2 3 4:5:6"
+  known: https://github.com/googleapis/mcp-toolbox/pull/4630
+
+- id: struct
+  type: STRUCT
+  sql: "STRUCT(1 AS a, 'x' AS b)"
+  expected: {a: 1, b: "x"}
+  known: https://github.com/googleapis/mcp-toolbox/pull/4628
+
+- id: struct_nested
+  type: STRUCT in STRUCT
+  sql: "STRUCT(STRUCT(1 AS x) AS inner_field)"
+  expected: {inner_field: {x: 1}}
+
+- id: array
+  type: ARRAY<INT64>
+  sql: "[1, 2, 3]"
+  expected: [1, 2, 3]
+
+- id: array_empty
+  type: ARRAY (empty)
+  sql: "ARRAY<INT64>[]"
+  expected: []
+
+- id: array_of_struct
+  type: ARRAY<STRUCT>
+  sql: "[STRUCT(1 AS a, 'x' AS b), STRUCT(2 AS a, 'y' AS b)]"
+  expected: [{a: 1, b: "x"}, {a: 2, b: "y"}]
+
+- id: json
+  type: JSON
+  sql: "JSON '{\"a\": 1}'"
+  expected: {a: 1}
+  notes:
+    - regex: "\\{\"a\": ?1\\}"
+      why: JSON came back as an escaped string, so the client parses twice
+
+- id: geography
+  type: GEOGRAPHY
+  sql: "ST_GEOGPOINT(1, 2)"
+  expected: "POINT(1 2)"
+  notes:
+    - regex: ".*\"type\": ?\"Point\".*"
+      why: GeoJSON form, lossless but not BigQuery's default text
+
+- id: range_date
+  type: RANGE<DATE>
+  sql: "RANGE<DATE> '[2024-01-01, UNBOUNDED)'"
+  expected: "[2024-01-01, UNBOUNDED)"
+  known: https://github.com/googleapis/mcp-toolbox/pull/4812
+
+- id: null_int64
+  type: NULL (INT64)
+  sql: "CAST(NULL AS INT64)"
+  expected: null
+
+- id: null_string
+  type: NULL (STRING)
+  sql: "CAST(NULL AS STRING)"
+  expected: null
+
+- id: null_timestamp
+  type: NULL (TIMESTAMP)
+  sql: "CAST(NULL AS TIMESTAMP)"
+  expected: null
+
+- id: null_struct
+  type: NULL (STRUCT)
+  sql: "CAST(NULL AS STRUCT<a INT64>)"
+  expected: null
+
+# ---------------------------------------------------------------------------
+# Edge cases (added Dec 13). Basic values pass, so these look where bugs hide:
+# limits, odd characters and special values nested inside other types.
+# ---------------------------------------------------------------------------
+
+- id: int64_min
+  type: INT64 minimum
+  sql: "-9223372036854775808"
+  expected: "-9223372036854775808"
+  notes:
+    - regex: "-9223372036854775808"
+      why: exact on the wire as a number, but JavaScript clients round it
+
+- id: int64_max_safe
+  type: INT64 at 2^53 - 1
+  sql: "9007199254740991"
+  expected: 9007199254740991
+
+- id: float64_tiny
+  type: FLOAT64 smallest
+  sql: "CAST('5e-324' AS FLOAT64)"
+  expected: 5.0e-324
+
+- id: float64_huge
+  type: FLOAT64 largest
+  sql: "CAST('1.7976931348623157e308' AS FLOAT64)"
+  expected: 1.7976931348623157e+308
+
+- id: numeric_small_negative
+  type: NUMERIC small negative
+  sql: "NUMERIC '-0.000000001'"
+  expected: "-0.000000001"
+  notes:
+    - regex: "-1[eE]-0?9"
+      why: scientific notation as a string, lossless but not the plain form
+
+- id: string_empty
+  type: STRING (empty)
+  sql: "''"
+  expected: ""
+
+- id: string_emoji
+  type: STRING emoji
+  sql: "'😀'"
+  expected: "😀"
+
+- id: string_control
+  type: STRING tab and newline
+  sql: "'a\\tb\\nc'"
+  expected: "a\tb\nc"
+
+- id: string_quotes
+  type: STRING with quotes
+  sql: "'say \"hi\"'"
+  expected: "say \"hi\""
+
+- id: bytes_empty
+  type: BYTES (empty)
+  sql: "b''"
+  expected: ""
+
+- id: date_min
+  type: DATE minimum
+  sql: "DATE '0001-01-01'"
+  expected: "0001-01-01"
+
+- id: date_max
+  type: DATE maximum
+  sql: "DATE '9999-12-31'"
+  expected: "9999-12-31"
+
+- id: timestamp_micros
+  type: TIMESTAMP microseconds
+  sql: "TIMESTAMP '2024-01-01 12:00:00.123456+00'"
+  expected: "2024-01-01T12:00:00.123456Z"
+  notes:
+    - regex: "2024-01-01[T ]12:00:00\\.123456(000)?(Z|\\+00(:?00)?| UTC)"
+      why: same instant with an explicit zone, not RFC 3339 form
+
+- id: timestamp_min
+  type: TIMESTAMP minimum
+  sql: "TIMESTAMP '0001-01-01 00:00:00+00'"
+  expected: "0001-01-01T00:00:00Z"
+  notes:
+    - regex: "0001-01-01[T ]00:00:00(\\.0+)?(Z|\\+00(:?00)?| UTC)"
+      why: same instant with an explicit zone, not RFC 3339 form
+
+- id: timestamp_offset
+  type: TIMESTAMP with offset
+  sql: "TIMESTAMP '2024-01-01 12:00:00+05:30'"
+  expected: "2024-01-01T06:30:00Z"
+  notes:
+    - regex: "2024-01-01[T ]06:30:00(\\.0+)?(Z|\\+00(:?00)?| UTC)"
+      why: same instant with an explicit zone, not RFC 3339 form
+
+- id: datetime_micros
+  type: DATETIME microseconds
+  sql: "DATETIME '2024-01-01 12:34:56.123456'"
+  expected: "2024-01-01T12:34:56.123456"
+  notes:
+    - regex: "2024-01-01[T ]12:34:56\\.123456(000)?"
+      why: same value, different separator or zero padding
+
+- id: time_midnight
+  type: TIME midnight
+  sql: "TIME '00:00:00'"
+  expected: "00:00:00"
+  notes:
+    - regex: "00:00:00\\.0+"
+      why: padded with zero decimals
+
+- id: interval_negative
+  type: INTERVAL negative
+  sql: "INTERVAL '-1-2 -3 -4:5:6' YEAR TO SECOND"
+  expected: "-1-2 -3 -4:5:6"
+  known: https://github.com/googleapis/mcp-toolbox/pull/4630
+
+- id: interval_zero
+  type: INTERVAL zero
+  sql: "INTERVAL 0 SECOND"
+  expected: "0-0 0 0:0:0"
+  known: https://github.com/googleapis/mcp-toolbox/pull/4630
+
+- id: interval_fraction
+  type: INTERVAL half second
+  sql: "INTERVAL '0-0 0 0:0:0.5' YEAR TO SECOND"
+  expected: "0-0 0 0:0:0.500"
+  notes:
+    - regex: "0-0 0 0:0:0\\.50*"
+      why: same value, different number of decimals
+  known: https://github.com/googleapis/mcp-toolbox/pull/4630
+
+- id: struct_null_field
+  type: STRUCT with NULL field
+  sql: "STRUCT(CAST(NULL AS INT64) AS a, 'x' AS b)"
+  expected: {a: null, b: "x"}
+
+- id: struct_with_interval
+  type: INTERVAL in STRUCT
+  sql: "STRUCT(INTERVAL '1-2 3 4:5:6' YEAR TO SECOND AS i)"
+  expected: {i: "1-2 3 4:5:6"}
+
+- id: struct_with_nan
+  type: NaN in STRUCT
+  sql: "STRUCT(CAST('NaN' AS FLOAT64) AS f)"
+  expected: {f: "NaN"}
+
+- id: struct_with_bytes
+  type: BYTES in STRUCT
+  sql: "STRUCT(b'\\x00\\xff' AS b)"
+  expected: {b: "AP8="}
+
+- id: struct_with_numeric
+  type: NUMERIC in STRUCT
+  sql: "STRUCT(NUMERIC '12345678901234567890123456789.123456789' AS n)"
+  expected: {n: "12345678901234567890123456789.123456789"}
+
+- id: array_of_nan
+  type: NaN in ARRAY
+  sql: "[CAST('NaN' AS FLOAT64), 1.5]"
+  expected: ["NaN", 1.5]
+
+- id: array_of_timestamp
+  type: TIMESTAMP in ARRAY
+  sql: "[TIMESTAMP '2024-01-01 12:00:00+00']"
+  expected: ["2024-01-01T12:00:00Z"]
+  notes:
+    - regex: "\\[\"2024-01-01[T ]12:00:00(\\.0+)?(Z|\\+00(:?00)?| UTC)\"\\]"
+      why: same instant with an explicit zone, not RFC 3339 form
+
+- id: array_of_interval
+  type: INTERVAL in ARRAY
+  sql: "[INTERVAL '1-2 3 4:5:6' YEAR TO SECOND]"
+  expected: ["1-2 3 4:5:6"]
+
+- id: array_struct_null
+  type: NULL in ARRAY<STRUCT>
+  sql: "[STRUCT(CAST(NULL AS STRING) AS s)]"
+  expected: [{s: null}]
+
+- id: struct_array_struct
+  type: STRUCT > ARRAY > STRUCT
+  sql: "STRUCT([STRUCT(1 AS x)] AS items)"
+  expected: {items: [{x: 1}]}
+
+- id: range_date_bounded
+  type: RANGE<DATE> bounded
+  sql: "RANGE<DATE> '[2024-01-01, 2024-02-01)'"
+  expected: "[2024-01-01, 2024-02-01)"
+  known: https://github.com/googleapis/mcp-toolbox/pull/4812
+
+- id: json_array
+  type: JSON array
+  sql: "JSON '[1, 2]'"
+  expected: [1, 2]
+  notes:
+    - regex: "\\[1, ?2\\]"
+      why: JSON came back as an escaped string, so the client parses twice
+
+- id: geography_polygon
+  type: GEOGRAPHY polygon
+  sql: "ST_GEOGFROMTEXT('POLYGON((0 0, 1 0, 1 1, 0 0))')"
+  expected: "POLYGON((0 0, 1 0, 1 1, 0 0))"
+  notes:
+    - regex: "POLYGON\\(\\(.*\\)\\)"
+      why: same shape as WKT, vertex order or spacing differs
+    - regex: ".*\"type\": ?\"Polygon\".*"
+      why: GeoJSON form, lossless but not BigQuery's default text
+
+# INTERVAL fractions. Expected values checked against BigQuery itself with
+# CAST(... AS STRING) on Dec 13: 3 digits when it fits in milliseconds, else 6.
+- id: interval_hundredths
+  type: INTERVAL 0.12 second
+  sql: "INTERVAL '0-0 0 0:0:0.12' YEAR TO SECOND"
+  expected: "0-0 0 0:0:0.120"
+  notes:
+    - regex: "0-0 0 0:0:0\\.120*"
+      why: same value, different number of decimals
+
+- id: interval_micros
+  type: INTERVAL microseconds
+  sql: "INTERVAL '0-0 0 0:0:0.123456' YEAR TO SECOND"
+  expected: "0-0 0 0:0:0.123456"
+
+- id: interval_one_micro
+  type: INTERVAL one microsecond
+  sql: "INTERVAL '0-0 0 0:0:0.000001' YEAR TO SECOND"
+  expected: "0-0 0 0:0:0.000001"
