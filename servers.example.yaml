@@ -64,3 +64,18 @@ toolbox-sqlite:
     SQLITE_DATABASE: /tmp/type_fidelity.db
   sql_tool: execute_sql
   sql_arg: sql
+
+toolbox-mysql:
+  label: MCP Toolbox (MySQL)
+  fixtures: mysql
+  generators: mysql
+  command: ~/toolbox-main/toolbox
+  args: ["--prebuilt", "mysql", "--stdio"]
+  env:
+    MYSQL_HOST: 127.0.0.1
+    MYSQL_PORT: "3306"
+    MYSQL_DATABASE: tf
+    MYSQL_USER: tf
+    MYSQL_PASSWORD: devpass
+  sql_tool: execute_sql
+  sql_arg: sql

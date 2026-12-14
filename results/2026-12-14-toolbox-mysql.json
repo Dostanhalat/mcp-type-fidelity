@@ -1,0 +1,213 @@
+{
+  "server": "toolbox-mysql",
+  "label": "MCP Toolbox (MySQL)",
+  "date": "2026-12-14",
+  "counts": {
+    "pass": 13,
+    "fail": 3,
+    "note": 4,
+    "error": 0
+  },
+  "cells": [
+    {
+      "id": "bigint",
+      "type": "BIGINT",
+      "sql": "SELECT CAST(42 AS SIGNED) AS v",
+      "expected": "42",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "42"
+    },
+    {
+      "id": "bigint_big",
+      "type": "BIGINT above 2^53",
+      "sql": "SELECT CAST('9007199254740993' AS SIGNED) AS v",
+      "expected": "\"9007199254740993\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "exact on the wire as a number, but JavaScript clients round it",
+      "got": "9007199254740993"
+    },
+    {
+      "id": "unsigned_max",
+      "type": "BIGINT UNSIGNED maximum",
+      "sql": "SELECT CAST('18446744073709551615' AS UNSIGNED) AS v",
+      "expected": "\"18446744073709551615\"",
+      "known": "",
+      "outcome": "fail",
+      "reason": "differs from the expected value",
+      "got": "\"MTg0NDY3NDQwNzM3MDk1NTE2MTU=\""
+    },
+    {
+      "id": "double",
+      "type": "DOUBLE",
+      "sql": "SELECT CAST(1.5 AS DOUBLE) AS v",
+      "expected": "1.5",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "1.5"
+    },
+    {
+      "id": "float",
+      "type": "FLOAT",
+      "sql": "SELECT CAST(0.1 AS FLOAT) AS v",
+      "expected": "0.1",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "0.1"
+    },
+    {
+      "id": "decimal",
+      "type": "DECIMAL(65,30)",
+      "sql": "SELECT CAST('12345678901234567890.123456789' AS DECIMAL(65,30)) AS v",
+      "expected": "\"12345678901234567890.123456789000000000000000000000\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"12345678901234567890.123456789000000000000000000000\""
+    },
+    {
+      "id": "decimal_scale",
+      "type": "DECIMAL(10,2) keeps its scale",
+      "sql": "SELECT CAST('1.1' AS DECIMAL(10,2)) AS v",
+      "expected": "\"1.10\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"1.10\""
+    },
+    {
+      "id": "varchar",
+      "type": "VARCHAR",
+      "sql": "SELECT 'héllo' AS v",
+      "expected": "\"héllo\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"héllo\""
+    },
+    {
+      "id": "varchar_json_like",
+      "type": "VARCHAR that reads as JSON",
+      "sql": "SELECT '{\"a\": 1}' AS v",
+      "expected": "\"{\\\"a\\\": 1}\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"{\\\"a\\\": 1}\""
+    },
+    {
+      "id": "varbinary_ascii",
+      "type": "VARBINARY with text bytes",
+      "sql": "SELECT CAST('abc' AS BINARY) AS v",
+      "expected": "\"YWJj\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "bytes sent as text (lossless here only because the bytes are ASCII)",
+      "got": "\"abc\""
+    },
+    {
+      "id": "varbinary",
+      "type": "VARBINARY with bytes that aren't UTF-8",
+      "sql": "SELECT X'00ff' AS v",
+      "expected": "\"AP8=\"",
+      "known": "",
+      "outcome": "fail",
+      "reason": "differs from the expected value",
+      "got": "\"\\u0000�\""
+    },
+    {
+      "id": "date",
+      "type": "DATE",
+      "sql": "SELECT CAST('2024-01-01' AS DATE) AS v",
+      "expected": "\"2024-01-01\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "date with a time part attached",
+      "got": "\"2024-01-01T00:00:00Z\""
+    },
+    {
+      "id": "time",
+      "type": "TIME",
+      "sql": "SELECT CAST('12:34:56' AS TIME) AS v",
+      "expected": "\"12:34:56\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"12:34:56\""
+    },
+    {
+      "id": "time_over_24h",
+      "type": "TIME above 24 hours",
+      "sql": "SELECT CAST('838:59:59' AS TIME) AS v",
+      "expected": "\"838:59:59\"",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "\"838:59:59\""
+    },
+    {
+      "id": "datetime",
+      "type": "DATETIME(6)",
+      "sql": "SELECT CAST('2024-01-01 12:34:56.5' AS DATETIME(6)) AS v",
+      "expected": "\"2024-01-01 12:34:56.500000\"",
+      "known": "",
+      "outcome": "note",
+      "reason": "same clock time in RFC 3339 form (a Z added to a zone-less value)",
+      "got": "\"2024-01-01T12:34:56.5Z\""
+    },
+    {
+      "id": "json",
+      "type": "JSON",
+      "sql": "SELECT CAST('{\"a\": [1, \"x\", null]}' AS JSON) AS v",
+      "expected": "{\"a\": [1, \"x\", null]}",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "{\"a\": [1, \"x\", null]}"
+    },
+    {
+      "id": "json_big_number",
+      "type": "JSON number above 2^53",
+      "sql": "SELECT CAST('{\"n\": 9007199254740993}' AS JSON) AS v",
+      "expected": "{\"n\": 9007199254740993}",
+      "known": "https://github.com/googleapis/mcp-toolbox/pull/4736",
+      "outcome": "fail",
+      "reason": "differs from the expected value",
+      "got": "{\"n\": 9007199254740992}"
+    },
+    {
+      "id": "null_signed",
+      "type": "NULL (BIGINT)",
+      "sql": "SELECT CAST(NULL AS SIGNED) AS v",
+      "expected": "null",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "null"
+    },
+    {
+      "id": "null_char",
+      "type": "NULL (VARCHAR)",
+      "sql": "SELECT CAST(NULL AS CHAR) AS v",
+      "expected": "null",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "null"
+    },
+    {
+      "id": "null_json",
+      "type": "NULL (JSON)",
+      "sql": "SELECT CAST(NULL AS JSON) AS v",
+      "expected": "null",
+      "known": "",
+      "outcome": "pass",
+      "reason": "",
+      "got": "null"
+    }
+  ]
+}

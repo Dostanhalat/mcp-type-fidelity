@@ -269,6 +269,11 @@ async def main_async(args) -> None:
     server = load_server(args.server)
     module = importlib.import_module(f"generators.{server.get('generators', server['fixtures'])}")
     generators = [g for g in module.GENERATORS if not args.only or g.name in args.only]
+    if args.mode == "literal":
+        skipped = [g.name for g in generators if getattr(g, "table_only", False)]
+        generators = [g for g in generators if not getattr(g, "table_only", False)]
+        if skipped:
+            print("Table mode only, skipped here: " + ", ".join(skipped))
     if not generators:
         sys.exit("No such type. Types: " + ", ".join(g.name for g in module.GENERATORS))
 

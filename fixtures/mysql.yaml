@@ -1,0 +1,132 @@
+# MySQL type fixtures.
+# Each one: a SQL expression, and what a correct MCP server should hand the agent.
+# The harness runs:  SELECT <sql> AS v
+#
+# expected: the correct JSON value
+# notes:    lossless but awkward forms (reported as "note", not as a bug)
+# known:    an issue or PR that already covers this type
+#
+# Types that only exist as a declared column (TIMESTAMP, BIT, YEAR, ENUM, SET, POINT)
+# are covered by the generated tests in table mode.
+
+- id: bigint
+  type: BIGINT
+  sql: "CAST(42 AS SIGNED)"
+  expected: 42
+
+- id: bigint_big
+  type: BIGINT above 2^53
+  sql: "CAST('9007199254740993' AS SIGNED)"
+  expected: "9007199254740993"
+  notes:
+    - regex: "9007199254740993"
+      why: exact on the wire as a number, but JavaScript clients round it
+
+- id: unsigned_max
+  type: BIGINT UNSIGNED maximum
+  sql: "CAST('18446744073709551615' AS UNSIGNED)"
+  expected: "18446744073709551615"
+  notes:
+    - regex: "18446744073709551615"
+      why: exact on the wire as a number, but JavaScript clients round it
+
+- id: double
+  type: DOUBLE
+  sql: "CAST(1.5 AS DOUBLE)"
+  expected: 1.5
+
+- id: float
+  type: FLOAT
+  sql: "CAST(0.1 AS FLOAT)"
+  expected: 0.1
+  notes:
+    - regex: "0\\.100000001\\d*"
+      why: 32-bit float widened to 64 bits (digits that were never stored)
+
+- id: decimal
+  type: DECIMAL(65,30)
+  sql: "CAST('12345678901234567890.123456789' AS DECIMAL(65,30))"
+  expected: "12345678901234567890.123456789000000000000000000000"
+
+- id: decimal_scale
+  type: DECIMAL(10,2) keeps its scale
+  sql: "CAST('1.1' AS DECIMAL(10,2))"
+  expected: "1.10"
+
+- id: varchar
+  type: VARCHAR
+  sql: "'héllo'"
+  expected: "héllo"
+
+- id: varchar_json_like
+  type: VARCHAR that reads as JSON
+  sql: "'{\"a\": 1}'"
+  expected: "{\"a\": 1}"
+
+- id: varbinary_ascii
+  type: VARBINARY with text bytes
+  sql: "CAST('abc' AS BINARY)"
+  expected: "YWJj"
+  notes:
+    - equals: "abc"
+      why: bytes sent as text (lossless here only because the bytes are ASCII)
+
+- id: varbinary
+  type: VARBINARY with bytes that aren't UTF-8
+  sql: "X'00ff'"
+  expected: "AP8="
+
+- id: date
+  type: DATE
+  sql: "CAST('2024-01-01' AS DATE)"
+  expected: "2024-01-01"
+  notes:
+    - regex: "2024-01-01T00:00:00(\\.0+)?(Z|\\+00:00)?"
+      why: date with a time part attached
+
+- id: time
+  type: TIME
+  sql: "CAST('12:34:56' AS TIME)"
+  expected: "12:34:56"
+
+- id: time_over_24h
+  type: TIME above 24 hours
+  sql: "CAST('838:59:59' AS TIME)"
+  expected: "838:59:59"
+
+- id: datetime
+  type: DATETIME(6)
+  sql: "CAST('2024-01-01 12:34:56.5' AS DATETIME(6))"
+  expected: "2024-01-01 12:34:56.500000"
+  notes:
+    - regex: "2024-01-01[T ]12:34:56\\.50*Z?"
+      why: same clock time in RFC 3339 form (a Z added to a zone-less value)
+
+- id: json
+  type: JSON
+  sql: "CAST('{\"a\": [1, \"x\", null]}' AS JSON)"
+  expected: {a: [1, "x", null]}
+  notes:
+    - regex: "\\{\"a\": ?\\[1, ?\"x\", ?null\\]\\}"
+      why: JSON came back as an escaped string, so the client parses twice
+
+- id: json_big_number
+  type: JSON number above 2^53
+  sql: "CAST('{\"n\": 9007199254740993}' AS JSON)"
+  expected: {n: 9007199254740993}
+  known: https://github.com/googleapis/mcp-toolbox/pull/4736
+
+- id: null_signed
+  type: "NULL (BIGINT)"
+  sql: "CAST(NULL AS SIGNED)"
+  expected: null
+
+- id: null_char
+  type: "NULL (VARCHAR)"
+  sql: "CAST(NULL AS CHAR)"
+  expected: null
+
+- id: null_json
+  type: "NULL (JSON)"
+  sql: "CAST(NULL AS JSON)"
+  expected: null
