@@ -9,6 +9,8 @@
 # fixtures:       which file in fixtures/ to run
 
 toolbox-bigquery:
+  table_prefix: type_fidelity.
+  needs_table_prefix: true
   label: MCP Toolbox (BigQuery)
   fixtures: bigquery
   command: ~/toolbox-main/toolbox
@@ -77,5 +79,16 @@ toolbox-mysql:
     MYSQL_DATABASE: tf
     MYSQL_USER: tf
     MYSQL_PASSWORD: devpass
+  sql_tool: execute_sql
+  sql_arg: sql
+
+# Reference: a faithful server over SQLite that guesses nothing. A run against it
+# should show no failures; one that does points at the harness. See dev/sqlite_server.py
+reference-sqlite:
+  label: Reference server (SQLite, faithful)
+  fixtures: sqlite
+  generators: sqlite
+  command: python
+  args: ["dev/sqlite_server.py"]
   sql_tool: execute_sql
   sql_arg: sql
