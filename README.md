@@ -31,6 +31,8 @@ Run on 2026-12-14, 40 random values per type plus edge cases, seed 1.
 | reference-sqlite | literal | 527 | 67 | 0 | 0 |
 | reference-sqlite | table | 526 | 68 | 0 | 0 |
 
+Each count is one value, not one bug: a bug that breaks 40 values counts 40 times. **Note** means the value arrived intact but in an unexpected form, and [RULES.md](RULES.md) says where that line is for every type. The bugs behind the fails are listed below, each with the issue that tracks it.
+
 **MCP Toolbox (BigQuery)**:
 - **INTERVAL**: interval in an unreadable form (8); interval changed (a minus sign was lost) (9). Tracked: [mcp-toolbox#4817](https://github.com/googleapis/mcp-toolbox/pull/4817), [google-cloud-go#21160](https://github.com/googleapis/google-cloud-go/pull/21160)
 - **RANGE&lt;DATE>**: internal struct leaked instead of the canonical text (45). Tracked: [mcp-toolbox#4812](https://github.com/googleapis/mcp-toolbox/pull/4812)
@@ -41,7 +43,7 @@ Run on 2026-12-14, 40 random values per type plus edge cases, seed 1.
 - **DATE**: infinity date came back as a number (2). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
 - **TIME**: internal struct leaked instead of the time text (48). Tracked: [mcp-toolbox#4625](https://github.com/googleapis/mcp-toolbox/issues/4625)
 - **TIMESTAMP**: infinity timestamp came back as a number (2). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
-- **TIMESTAMPTZ**: moment moved by seconds (the local offset has seconds, which hh:mm cannot show) (7); infinity timestamp came back as a number (2). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
+- **TIMESTAMPTZ**: moment moved by seconds (the local offset has seconds, which hh:mm cannot show) (7), note: not reported, it needs a date before 1883 and a server not in UTC (local offsets then had seconds); infinity timestamp came back as a number (2), tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
 - **INTERVAL**: internal struct leaked instead of the interval text (54). Tracked: [mcp-toolbox#4615](https://github.com/googleapis/mcp-toolbox/issues/4615)
 - **JSON**: JSON document changed (3). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
 - **JSONB**: JSON document changed (3). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
@@ -53,8 +55,8 @@ Run on 2026-12-14, 40 random values per type plus edge cases, seed 1.
 
 **MCP Toolbox (SQLite)**:
 - **REAL**: the call returned no readable result, so the other values in it were lost too (2). Tracked: [mcp-toolbox#4839](https://github.com/googleapis/mcp-toolbox/issues/4839)
-- **TEXT**: text that reads as JSON came back as null instead of a string (1); text that reads as JSON came back as a boolean instead of a string (2); text that reads as JSON came back as a number instead of a string (6); string changed (1); text that reads as JSON came back as an object instead of a string (2); text that reads as JSON came back as an array instead of a string (2). Tracked: [mcp-toolbox#4583](https://github.com/googleapis/mcp-toolbox/issues/4583)
-- **VARCHAR(50)**: text that reads as JSON came back as null instead of a string (1); text that reads as JSON came back as a boolean instead of a string (2); text that reads as JSON came back as a number instead of a string (7); string changed (1); text that reads as JSON came back as an object instead of a string (2); text that reads as JSON came back as an array instead of a string (2). Tracked: [mcp-toolbox#4583](https://github.com/googleapis/mcp-toolbox/issues/4583)
+- **TEXT**: text that reads as JSON came back as JSON (null, a boolean, a number, an object, an array) instead of a string (13); string changed (1). Tracked: [mcp-toolbox#4583](https://github.com/googleapis/mcp-toolbox/issues/4583)
+- **VARCHAR(50)**: text that reads as JSON came back as JSON (null, a boolean, a number, an object, an array) instead of a string (14); string changed (1). Tracked: [mcp-toolbox#4583](https://github.com/googleapis/mcp-toolbox/issues/4583)
 
 **MCP Toolbox (MySQL)**:
 - **BIGINT UNSIGNED**: number came back as base64 of its digits (25). Tracked: [mcp-toolbox#4840](https://github.com/googleapis/mcp-toolbox/issues/4840)
@@ -135,7 +137,7 @@ A server on one of the four databases needs nothing else. A new database needs a
 
 ## For MCP Toolbox
 
-[proposal/toolbox](proposal/toolbox) shows the same idea as a Go test suite in the Toolbox's own test layout: a shared `RunTypeFidelityTest`, the rules in Go and a 44 case Postgres table. Known failures link to their issues and skip themselves until a fix lands. It is a sketch for discussion, not a pull request.
+[proposal/toolbox](proposal/toolbox) shows the same idea as a Go test suite in the Toolbox's own test layout: a shared `RunTypeFidelityTest`, the rules in Go and a 44 case Postgres table. Known failures link to their issues and skip themselves until a fix lands. It is a sketch for discussion, not a pull request. It complements the open data type tests in [#4303](https://github.com/googleapis/mcp-toolbox/pull/4303) and [#4304](https://github.com/googleapis/mcp-toolbox/pull/4304): those check that the HTTP API and MCP return the same thing, and this checks both against the database.
 
 ## What it has found so far
 

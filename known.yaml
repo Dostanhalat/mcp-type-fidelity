@@ -1,7 +1,8 @@
 # Failures that already have an issue or a pull request, by database and type.
 # The README lists every failing type with these links next to it. A failure
 # with no entry here is shown as "no issue yet". A line that isn't a link is
-# printed as it is, for failures that aren't a bug in the server.
+# printed as it is, for failures that aren't a bug in the server. A type with
+# more than one kind of failure can map words of the reason to its own links.
 
 bigquery:
   RANGE<DATE>:
@@ -20,7 +21,11 @@ postgres:
   TIMESTAMP:
     - https://github.com/googleapis/mcp-toolbox/issues/4466
   TIMESTAMPTZ:
-    - https://github.com/googleapis/mcp-toolbox/issues/4466
+    # Two different failures, tracked separately (keys are matched against the reason).
+    infinity:
+      - https://github.com/googleapis/mcp-toolbox/issues/4466
+    moved by seconds:
+      - "not reported, it needs a date before 1883 and a server not in UTC (local offsets then had seconds)"
   TIME:
     - https://github.com/googleapis/mcp-toolbox/issues/4625
   INTERVAL:

@@ -23,6 +23,7 @@ import argparse
 import asyncio
 import datetime
 import json
+import re
 import sys
 from argparse import Namespace
 from pathlib import Path
@@ -92,6 +93,31 @@ def short_link(url: str) -> str:
     return f"[{parts[-3]}#{parts[-1]}]({url})" if len(parts) >= 5 else url
 
 
+JSON_TEXT = re.compile(r"^text that reads as JSON came back as (an? |)(\w+) instead of a string$")
+
+
+def merge_json_text(why: dict[str, int]) -> dict[str, int]:
+    """Text that looks like JSON can come back as any JSON type; one line says it instead of six."""
+    kinds, total, out = [], 0, {}
+    for r, n in why.items():
+        m = JSON_TEXT.match(r)
+        if m:
+            kinds.append(m.group(1) + m.group(2)); total += n
+        else:
+            out[r] = n
+    if kinds:
+        merged = f"text that reads as JSON came back as JSON ({', '.join(kinds)}) instead of a string"
+        out = {merged: total, **out}
+    return out
+
+
+def tracked_text(links: list) -> str:
+    """'Tracked: links' for issue links, 'Note: text' for plain notes, 'Tracked: no issue yet' for nothing."""
+    if links and not any(str(u).startswith("https://") for u in links):
+        return "Note: " + "; ".join(links)
+    return "Tracked: " + (", ".join(short_link(u) for u in links) if links else "no issue yet")
+
+
 def failing_types(name: str, today: str | None = None) -> list[str]:
     """One line per type that failed in any check, newest results of this server, with known links."""
     server = run.load_server(name)
@@ -118,20 +144,29 @@ def failing_types(name: str, today: str | None = None) -> list[str]:
                 reasons.setdefault(cell["type"], {})[reason] = 1
     lines = []
     for type_name, why in reasons.items():
-        links = known.get(type_name) or next((v for k, v in known.items() if type_name.startswith(k + " ")), None) or []
+        why = merge_json_text(why)
+        entry = known.get(type_name) or next((v for k, v in known.items() if type_name.startswith(k + " ")), None) or []
+        if isinstance(entry, dict):
+            parts = []
+            for r, n in why.items():
+                links = next((v for k, v in entry.items() if k in r), [])
+                t = tracked_text(links)
+                parts.append(f"{r} ({n}), {t[0].lower()}{t[1:]}")
+            lines.append(f"- **{type_name.replace('<', '&lt;')}**: " + "; ".join(parts))
+            continue
         text = "; ".join(f"{r} ({n})" for r, n in why.items())
-        if links and not any(u.startswith("https://") for u in links):
-            label, tracked = "Note", "; ".join(links)
-        else:
-            label, tracked = "Tracked", ", ".join(short_link(u) for u in links) if links else "no issue yet"
-        lines.append(f"- **{type_name.replace('<', '&lt;')}**: {text}. {label}: {tracked}")
+        lines.append(f"- **{type_name.replace('<', '&lt;')}**: {text}. {tracked_text(entry)}")
     return lines
 
 
 def readme_section(results: dict[str, list], date: str | None = None) -> str:
     date = date or datetime.date.today().isoformat()
     out = [f"Run on {date}, 40 random values per type plus edge cases, seed 1.", "",
-           summary(results), ""]
+           summary(results), "",
+           "Each count is one value, not one bug: a bug that breaks 40 values counts 40 times. "
+           "**Note** means the value arrived intact but in an unexpected form, and [RULES.md](RULES.md) "
+           "says where that line is for every type. The bugs behind the fails are listed below, "
+           "each with the issue that tracks it.", ""]
     for name in results:
         label = run.load_server(name).get("label", name)
         lines = failing_types(name, date)
