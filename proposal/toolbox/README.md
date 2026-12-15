@@ -63,6 +63,11 @@ The second argument is the source's default judge: the expression that asks the 
 - an array with two dimensions comes back flattened
 - a jsonb number above 2^53 comes back rounded
 
+## Related work in the Toolbox
+
+- [#1237](https://github.com/googleapis/mcp-toolbox/issues/1237) asks for data type tests in the integration suite. This sketch is one answer to it.
+- [#4303](https://github.com/googleapis/mcp-toolbox/pull/4303) and [#4304](https://github.com/googleapis/mcp-toolbox/pull/4304) add data type tests that check the HTTP API and MCP return the same result. This sketch checks something they don't: that the result matches what the database holds. The two fit together, and the case tables could be shared.
+
 ## Not in the sketch yet
 
 The Python tool in this repo also generates hundreds of random values per type and shrinks every failure to its smallest example. In Go that part would map to fuzz tests or a property testing library. The sketch keeps to the fixed table because a fixed table is the smallest thing that can be reviewed and merged.

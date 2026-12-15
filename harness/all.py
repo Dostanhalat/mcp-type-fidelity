@@ -5,6 +5,7 @@
     python -m harness.all --all
     python -m harness.all --all --readme        also writes the results into README.md
     python -m harness.all --server reference-sqlite --strict   exit 1 on any fail or error (CI)
+    python -m harness.all --server A B --from-results 2026-12-14   rebuild the README results, run nothing
 
 For each server: the hand-picked fixtures, the generated tests with values typed into the
 query, and the generated tests with values read back from table columns. Table mode is
@@ -80,19 +81,24 @@ async def check_server(name: str, n: int, seed: int, batch: int) -> list[tuple[s
     return rows
 
 
+UNREADABLE = "the call returned no readable result, so the other values in it were lost too"
+
+
 def short_link(url: str) -> str:
-    """https://github.com/googleapis/mcp-toolbox/pull/4812 -> mcp-toolbox#4812"""
+    """https://github.com/googleapis/mcp-toolbox/pull/4812 -> mcp-toolbox#4812. Plain notes stay as they are."""
+    if not url.startswith("https://"):
+        return url
     parts = url.rstrip("/").split("/")
     return f"[{parts[-3]}#{parts[-1]}]({url})" if len(parts) >= 5 else url
 
 
-def failing_types(name: str) -> list[str]:
+def failing_types(name: str, today: str | None = None) -> list[str]:
     """One line per type that failed in any check, newest results of this server, with known links."""
     server = run.load_server(name)
     database = server.get("generators") or server.get("fixtures") or ""
     known_file = ROOT / "known.yaml"
     known = (yaml.safe_load(known_file.read_text(encoding="utf-8")) or {}).get(database, {}) if known_file.exists() else {}
-    today = datetime.date.today().isoformat()
+    today = today or datetime.date.today().isoformat()
     reasons: dict[str, dict[str, int]] = {}
     for suffix in ("-generated.json", "-table-generated.json"):
         path = ROOT / "results" / f"{today}-{name}{suffix}"
@@ -100,29 +106,35 @@ def failing_types(name: str) -> list[str]:
             continue
         for t in json.loads(path.read_text(encoding="utf-8"))["types"]:
             for f in t["findings"]:
-                if f["outcome"] == "fail":
+                if f["outcome"] in ("fail", "error"):
+                    reason = f["reason"] if f["outcome"] == "fail" else UNREADABLE
                     seen = reasons.setdefault(t["type"], {})
-                    seen[f["reason"]] = max(seen.get(f["reason"], 0), f["count"])
+                    seen[reason] = max(seen.get(reason, 0), f["count"])
     fixtures = ROOT / "results" / f"{today}-{name}.json"
     if fixtures.exists():
         for cell in json.loads(fixtures.read_text(encoding="utf-8"))["cells"]:
-            if cell["outcome"] == "fail" and cell["type"].split(" ")[0] not in reasons:
-                reasons.setdefault(cell["type"], {})[cell["reason"]] = 1
+            if cell["outcome"] in ("fail", "error") and not any(cell["type"].startswith(t) for t in reasons):
+                reason = cell["reason"] if cell["outcome"] == "fail" else UNREADABLE
+                reasons.setdefault(cell["type"], {})[reason] = 1
     lines = []
     for type_name, why in reasons.items():
-        links = known.get(type_name) or known.get(type_name.split(" ")[0]) or []
-        tracked = ", ".join(short_link(u) for u in links) if links else "no issue yet"
+        links = known.get(type_name) or next((v for k, v in known.items() if type_name.startswith(k + " ")), None) or []
         text = "; ".join(f"{r} ({n})" for r, n in why.items())
-        lines.append(f"- **{type_name.replace('<', '&lt;')}**: {text}. Tracked: {tracked}")
+        if links and not any(u.startswith("https://") for u in links):
+            label, tracked = "Note", "; ".join(links)
+        else:
+            label, tracked = "Tracked", ", ".join(short_link(u) for u in links) if links else "no issue yet"
+        lines.append(f"- **{type_name.replace('<', '&lt;')}**: {text}. {label}: {tracked}")
     return lines
 
 
-def readme_section(results: dict[str, list]) -> str:
-    out = [f"Run on {datetime.date.today().isoformat()}, 40 random values per type plus edge cases, seed 1.", "",
+def readme_section(results: dict[str, list], date: str | None = None) -> str:
+    date = date or datetime.date.today().isoformat()
+    out = [f"Run on {date}, 40 random values per type plus edge cases, seed 1.", "",
            summary(results), ""]
     for name in results:
         label = run.load_server(name).get("label", name)
-        lines = failing_types(name)
+        lines = failing_types(name, date)
         out += [f"**{label}**: no failures." if not lines else f"**{label}**:", *lines, ""]
     return "\n".join(out).rstrip()
 
@@ -148,10 +160,30 @@ def summary(results: dict[str, list]) -> str:
     return "\n".join(lines)
 
 
+def saved_results(names: list[str], date: str) -> dict[str, list]:
+    """The counts of a run that already happened, read from results/."""
+    results = {}
+    for name in names:
+        rows = []
+        for check, suffix, key in (("fixtures", "", "counts"), ("literal", "-generated", "total"),
+                                   ("table", "-table-generated", "total")):
+            path = ROOT / "results" / f"{date}-{name}{suffix}.json"
+            if path.exists():
+                rows.append((check, counts_of(path, key)))
+        results[name] = rows
+    return results
+
+
 async def main_async(args) -> None:
     names = servers_to_test(args.server, args.all)
     if not names:
         sys.exit("Name a server with --server, or use --all")
+    if args.from_results:
+        date = args.from_results
+        results = saved_results(names, date)
+        write_readme(readme_section(results, date))
+        print(summary(results) + "\n\nWrote the results into README.md")
+        return
     results = {}
     for name in names:
         results[name] = await check_server(name, args.n, args.seed, args.batch)
@@ -179,6 +211,7 @@ def main() -> None:
     parser.add_argument("--batch", type=int, default=20, help="values per query (default 20)")
     parser.add_argument("--readme", action="store_true", help="write the results into README.md")
     parser.add_argument("--strict", action="store_true", help="exit 1 on any fail or error")
+    parser.add_argument("--from-results", metavar="DATE", help="don't run anything: rebuild the README from the results saved on DATE")
     asyncio.run(main_async(parser.parse_args()))
 
 

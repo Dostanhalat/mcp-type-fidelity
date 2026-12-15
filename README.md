@@ -4,6 +4,8 @@ Does an MCP database server hand an agent the same value the database holds?
 
 An agent that reads a database through MCP only sees the JSON the server sends back. If the server turns a time of day into `{"Microseconds": 45296123456}`, rounds a 19 digit number or drops the minus sign of an interval, the agent gets a wrong answer and nothing tells it so. This tool finds those cases. It sends thousands of values of every type through a server's SQL tool and checks each one against the database's own answer.
 
+So far it has found or confirmed **20 distinct type bugs in MCP Toolbox**: 3 fixed, 3 fixes in review, 9 already reported by others and confirmed here and 5 newly reported. Each one is linked below.
+
 ![test](https://github.com/Dostanhalat/mcp-type-fidelity/actions/workflows/test.yml/badge.svg)
 
 ## Results
@@ -34,33 +36,35 @@ Run on 2026-12-14, 40 random values per type plus edge cases, seed 1.
 - **RANGE&lt;DATE>**: internal struct leaked instead of the canonical text (45). Tracked: [mcp-toolbox#4812](https://github.com/googleapis/mcp-toolbox/pull/4812)
 
 **MCP Toolbox (Postgres)**:
-- **DATE**: infinity date came back as a number (2). Tracked: no issue yet
+- **REAL**: the call returned no readable result, so the other values in it were lost too (3). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
+- **DOUBLE PRECISION**: the call returned no readable result, so the other values in it were lost too (3). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
+- **DATE**: infinity date came back as a number (2). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
 - **TIME**: internal struct leaked instead of the time text (48). Tracked: [mcp-toolbox#4625](https://github.com/googleapis/mcp-toolbox/issues/4625)
-- **TIMESTAMP**: infinity timestamp came back as a number (2). Tracked: no issue yet
-- **TIMESTAMPTZ**: moment moved by seconds (the local offset has seconds, which hh:mm cannot show) (7); infinity timestamp came back as a number (2). Tracked: no issue yet
+- **TIMESTAMP**: infinity timestamp came back as a number (2). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
+- **TIMESTAMPTZ**: moment moved by seconds (the local offset has seconds, which hh:mm cannot show) (7); infinity timestamp came back as a number (2). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
 - **INTERVAL**: internal struct leaked instead of the interval text (54). Tracked: [mcp-toolbox#4615](https://github.com/googleapis/mcp-toolbox/issues/4615)
-- **JSON**: JSON document changed (3). Tracked: no issue yet
-- **JSONB**: JSON document changed (3). Tracked: no issue yet
-- **INTEGER[][]**: differs from the database's own JSON (44). Tracked: no issue yet
+- **JSON**: JSON document changed (3). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
+- **JSONB**: JSON document changed (3). Tracked: [mcp-toolbox#4466](https://github.com/googleapis/mcp-toolbox/issues/4466)
+- **INTEGER[][]**: differs from the database's own JSON (44). Tracked: [mcp-toolbox#4842](https://github.com/googleapis/mcp-toolbox/issues/4842)
 - **INT4RANGE**: internal struct leaked instead of the canonical text (47). Tracked: [mcp-toolbox#4715](https://github.com/googleapis/mcp-toolbox/issues/4715)
 - **DATERANGE**: internal struct leaked instead of the canonical text (45). Tracked: [mcp-toolbox#4715](https://github.com/googleapis/mcp-toolbox/issues/4715)
 - **MACADDR**: MAC address came back as base64 bytes (43). Tracked: [mcp-toolbox#4637](https://github.com/googleapis/mcp-toolbox/issues/4637)
-- **BIT VARYING**: internal struct leaked instead of the canonical text (1). Tracked: [mcp-toolbox#4738](https://github.com/googleapis/mcp-toolbox/issues/4738)
+- **BIT VARYING**: internal struct leaked instead of the canonical text (46). Tracked: [mcp-toolbox#4738](https://github.com/googleapis/mcp-toolbox/issues/4738)
 
 **MCP Toolbox (SQLite)**:
+- **REAL**: the call returned no readable result, so the other values in it were lost too (2). Tracked: [mcp-toolbox#4839](https://github.com/googleapis/mcp-toolbox/issues/4839)
 - **TEXT**: text that reads as JSON came back as null instead of a string (1); text that reads as JSON came back as a boolean instead of a string (2); text that reads as JSON came back as a number instead of a string (6); string changed (1); text that reads as JSON came back as an object instead of a string (2); text that reads as JSON came back as an array instead of a string (2). Tracked: [mcp-toolbox#4583](https://github.com/googleapis/mcp-toolbox/issues/4583)
 - **VARCHAR(50)**: text that reads as JSON came back as null instead of a string (1); text that reads as JSON came back as a boolean instead of a string (2); text that reads as JSON came back as a number instead of a string (7); string changed (1); text that reads as JSON came back as an object instead of a string (2); text that reads as JSON came back as an array instead of a string (2). Tracked: [mcp-toolbox#4583](https://github.com/googleapis/mcp-toolbox/issues/4583)
 
 **MCP Toolbox (MySQL)**:
-- **BIGINT UNSIGNED**: number came back as base64 of its digits (25). Tracked: no issue yet
-- **FLOAT**: float changed (does not read back to the same 32-bit float) (35). Tracked: no issue yet
-- **VARBINARY**: bytes sent as text instead of base64 (13); bytes sent as text (bytes that aren't UTF-8 replaced, data lost) (37). Tracked: no issue yet
-- **BLOB**: bytes sent as text instead of base64 (7); bytes sent as text (bytes that aren't UTF-8 replaced, data lost) (40). Tracked: no issue yet
+- **BIGINT UNSIGNED**: number came back as base64 of its digits (25). Tracked: [mcp-toolbox#4840](https://github.com/googleapis/mcp-toolbox/issues/4840)
+- **FLOAT**: float changed (does not read back to the same 32-bit float) (35). Note: not a server bug: MySQL's own text protocol sends FLOAT with 6 significant digits
+- **VARBINARY**: bytes sent as text instead of base64 (13); bytes sent as text (bytes that aren't UTF-8 replaced, data lost) (37). Tracked: [mcp-toolbox#4838](https://github.com/googleapis/mcp-toolbox/issues/4838)
+- **BLOB**: bytes sent as text instead of base64 (7); bytes sent as text (bytes that aren't UTF-8 replaced, data lost) (40). Tracked: [mcp-toolbox#4838](https://github.com/googleapis/mcp-toolbox/issues/4838)
 - **JSON**: JSON document changed (2). Tracked: [mcp-toolbox#4736](https://github.com/googleapis/mcp-toolbox/pull/4736)
-- **BIT(16)**: BIT came back as raw bytes (31); BIT changed (14). Tracked: no issue yet
-- **TIMESTAMP**: timestamp moved by a whole number of hours (session time zone read as UTC) (44). Tracked: no issue yet
-- **POINT**: geometry came back as raw bytes (43). Tracked: no issue yet
-- **BIGINT UNSIGNED maximum**: differs from the expected value (1). Tracked: no issue yet
+- **BIT(16)**: BIT came back as raw bytes (31); BIT changed (14). Tracked: [mcp-toolbox#4750](https://github.com/googleapis/mcp-toolbox/issues/4750), [mcp-toolbox#4751](https://github.com/googleapis/mcp-toolbox/pull/4751)
+- **TIMESTAMP**: timestamp moved by a whole number of hours (session time zone read as UTC) (44). Tracked: [mcp-toolbox#4841](https://github.com/googleapis/mcp-toolbox/issues/4841)
+- **POINT**: geometry came back as raw bytes (43). Tracked: [mcp-toolbox#4838](https://github.com/googleapis/mcp-toolbox/issues/4838)
 
 **Reference server (SQLite, faithful)**: no failures.
 <!-- results:end -->
@@ -141,7 +145,7 @@ Fixes from these runs that are merged into [googleapis/mcp-toolbox](https://gith
 - [#4630](https://github.com/googleapis/mcp-toolbox/pull/4630): BigQuery INTERVAL came back as a Go struct
 - [#4699](https://github.com/googleapis/mcp-toolbox/pull/4699): BigQuery NaN and Infinity broke the row
 
-In review: [mcp-toolbox#4812](https://github.com/googleapis/mcp-toolbox/pull/4812) (BigQuery RANGE), [mcp-toolbox#4817](https://github.com/googleapis/mcp-toolbox/pull/4817) (INTERVAL fraction digits) and [google-cloud-go#21160](https://github.com/googleapis/google-cloud-go/pull/21160) (INTERVAL losing its minus sign when the hours are zero). Every failure in the results lists the issue that tracks it, from [known.yaml](known.yaml).
+In review: [mcp-toolbox#4812](https://github.com/googleapis/mcp-toolbox/pull/4812) (BigQuery RANGE), [mcp-toolbox#4817](https://github.com/googleapis/mcp-toolbox/pull/4817) (INTERVAL fraction digits) and [google-cloud-go#21160](https://github.com/googleapis/google-cloud-go/pull/21160) (INTERVAL losing its minus sign when the hours are zero). Every failure in the results lists the issue that tracks it, from [known.yaml](known.yaml). To report a new one, `python -m dev.call --server NAME "SELECT ..."` prints the server's raw answer to a single query.
 
 ## Limits
 

@@ -1,6 +1,7 @@
 # Failures that already have an issue or a pull request, by database and type.
 # The README lists every failing type with these links next to it. A failure
-# with no entry here is shown as "no issue yet".
+# with no entry here is shown as "no issue yet". A line that isn't a link is
+# printed as it is, for failures that aren't a bug in the server.
 
 bigquery:
   RANGE<DATE>:
@@ -14,10 +15,22 @@ postgres:
     - https://github.com/googleapis/mcp-toolbox/issues/4466
   DOUBLE PRECISION:
     - https://github.com/googleapis/mcp-toolbox/issues/4466
+  DATE:
+    - https://github.com/googleapis/mcp-toolbox/issues/4466
+  TIMESTAMP:
+    - https://github.com/googleapis/mcp-toolbox/issues/4466
+  TIMESTAMPTZ:
+    - https://github.com/googleapis/mcp-toolbox/issues/4466
   TIME:
     - https://github.com/googleapis/mcp-toolbox/issues/4625
   INTERVAL:
     - https://github.com/googleapis/mcp-toolbox/issues/4615
+  JSON:
+    - https://github.com/googleapis/mcp-toolbox/issues/4466
+  JSONB:
+    - https://github.com/googleapis/mcp-toolbox/issues/4466
+  INTEGER[][]:
+    - https://github.com/googleapis/mcp-toolbox/issues/4842
   INT4RANGE:
     - https://github.com/googleapis/mcp-toolbox/issues/4715
   DATERANGE:
@@ -32,7 +45,24 @@ sqlite:
     - https://github.com/googleapis/mcp-toolbox/issues/4583
   VARCHAR(50):
     - https://github.com/googleapis/mcp-toolbox/issues/4583
+  REAL:
+    - https://github.com/googleapis/mcp-toolbox/issues/4839
 
 mysql:
+  BIGINT UNSIGNED:
+    - https://github.com/googleapis/mcp-toolbox/issues/4840
+  FLOAT:
+    - "not a server bug: MySQL's own text protocol sends FLOAT with 6 significant digits"
+  VARBINARY:
+    - https://github.com/googleapis/mcp-toolbox/issues/4838
+  BLOB:
+    - https://github.com/googleapis/mcp-toolbox/issues/4838
+  POINT:
+    - https://github.com/googleapis/mcp-toolbox/issues/4838
+  BIT(16):
+    - https://github.com/googleapis/mcp-toolbox/issues/4750
+    - https://github.com/googleapis/mcp-toolbox/pull/4751
+  TIMESTAMP:
+    - https://github.com/googleapis/mcp-toolbox/issues/4841
   JSON:
     - https://github.com/googleapis/mcp-toolbox/pull/4736
